@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { AgcClient } from 'agc-sdk';
+import type { AgcClient } from '@byterm/agc-sdk';
 import { createClient } from './config';
 import { handleError, setJsonMode } from './output';
 import { setMasking } from './mask';

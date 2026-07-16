@@ -53,12 +53,12 @@ wait-for-compile polling yourself.
 ## Config files (`.agc/release.ts` / `.agc/test.ts`)
 
 Instead of passing many flags, a project keeps its release/test definition as a
-typed config file. Import the `define*` helper from `agc-cli` for full
+typed config file. Import the `define*` helper from `@byterm/agc-cli` for full
 autocomplete and type-checking:
 
 ```ts
 // .agc/release.ts
-import { defineRelease } from 'agc-cli';
+import { defineRelease } from '@byterm/agc-cli';
 
 export default defineRelease({
   packageName: 'com.example.app',        // or appId
@@ -81,7 +81,7 @@ export default defineRelease({
 
 ```ts
 // .agc/test.ts
-import { defineTest } from 'agc-cli';
+import { defineTest } from '@byterm/agc-cli';
 
 export default defineTest({
   packageName: 'com.example.app',
@@ -310,7 +310,7 @@ The CLI orchestration is intentionally thin — you can reproduce it with the SD
 The one reusable helper is `waitForPackageCompile`:
 
 ```ts
-import { AgcClient, PackageCompileState } from 'agc-sdk';
+import { AgcClient, PackageCompileState } from '@byterm/agc-sdk';
 
 const agc = AgcClient.fromFile('./key.private.json');
 

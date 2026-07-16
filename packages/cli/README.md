@@ -1,7 +1,7 @@
 # `agc` — AppGallery Connect CLI
 
 A command-line interface for the [AppGallery Connect (AGC) API](https://developer.huawei.com/consumer/en/agconnect),
-built on [`agc-sdk`](../sdk). Authenticates with a **Service Account** and
+built on [`@byterm/agc-sdk`](../sdk). Authenticates with a **Service Account** and
 prints either human-readable tables or clean, single-document JSON for scripts
 and agents.
 
@@ -24,7 +24,7 @@ From the workspace root:
 
 ```bash
 pnpm install
-pnpm build                 # builds agc-sdk then agc-cli
+pnpm build                 # builds @byterm/agc-sdk then @byterm/agc-cli
 ```
 
 Run it via node:
@@ -36,9 +36,9 @@ node packages/cli/dist/index.js --help
 Or expose the `agc` binary on your `PATH`:
 
 ```bash
-pnpm --filter agc-cli exec npm link     # now `agc` works anywhere
+pnpm --filter @byterm/agc-cli exec npm link     # now `agc` works anywhere
 # or during development, without building:
-pnpm --filter agc-cli dev -- app info 123     # runs via ts-node
+pnpm --filter @byterm/agc-cli dev -- app info 123     # runs via ts-node
 ```
 
 ## Authentication
@@ -205,7 +205,7 @@ agc test create <appId> <file> [flags]
 
 ```ts
 // .agc/release.ts — typed config (autocomplete via defineRelease)
-import { defineRelease } from 'agc-cli';
+import { defineRelease } from '@byterm/agc-cli';
 export default defineRelease({
   packageName: 'com.example.app',
   file: './build/entry.app',
@@ -471,5 +471,5 @@ Notes for agents:
 
 ## See also
 
-- [`agc-sdk`](../sdk) — the programmatic client the CLI is built on.
+- [`@byterm/agc-sdk`](../sdk) — the programmatic client the CLI is built on.
 - Workspace [README](../../README.md) — overview and build instructions.

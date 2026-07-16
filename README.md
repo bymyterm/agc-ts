@@ -8,8 +8,8 @@
 
 | 包 | 说明 |
 | --- | --- |
-| [`agc-sdk`](packages/sdk) | 类型化的 API 客户端（认证、HTTP、资源封装） |
-| [`agc-cli`](packages/cli) | 带格式化输出的 `agc` 命令行工具 |
+| [`@byterm/agc-sdk`](packages/sdk) | 类型化的 API 客户端（认证、HTTP、资源封装） |
+| [`@byterm/agc-cli`](packages/cli) | 带格式化输出的 `agc` 命令行工具 |
 
 文档：**[CLI 参考](packages/cli/README.md)** · **[工作流](WORKFLOWS.md)**（release / test）· **[发布流程](RELEASING.md)**。
 
@@ -22,7 +22,7 @@
 
 ```bash
 pnpm install
-pnpm build          # 先构建 agc-sdk，再构建 agc-cli
+pnpm build          # 先构建 @byterm/agc-sdk，再构建 @byterm/agc-cli
 ```
 
 ## 认证（仅支持服务账号）
@@ -45,7 +45,7 @@ Token 会自动缓存和刷新（有效期 1 小时，提前约 5 分钟刷新�
 # 执行 `pnpm build` 后，可通过 node 运行…
 node packages/cli/dist/index.js --help
 # …或全局 link
-pnpm --filter agc-cli exec npm link   # 之后可直接使用 `agc`
+pnpm --filter @byterm/agc-cli exec npm link   # 之后可直接使用 `agc`
 ```
 
 凭据按以下顺序解析：
@@ -103,7 +103,7 @@ agc report crash 1234567890 --start 2026-01-01 --end 2026-01-08 --json
 ## SDK
 
 ```ts
-import { AgcClient } from 'agc-sdk';
+import { AgcClient } from '@byterm/agc-sdk';
 
 const agc = AgcClient.fromFile('./my-key.private.json', { site: 'CN' });
 
@@ -143,14 +143,14 @@ Reports、Upload Management 与 Domain Management 各 API 分组。方法名与 
 ## 开发
 
 ```bash
-pnpm --filter agc-sdk build      # 编译 SDK
-pnpm --filter agc-cli dev        # 通过 ts-node 运行 CLI（例如追加：-c key.json auth whoami）
+pnpm --filter @byterm/agc-sdk build      # 编译 SDK
+pnpm --filter @byterm/agc-cli dev        # 通过 ts-node 运行 CLI（例如追加：-c key.json auth whoami）
 pnpm -r typecheck                 # 对两个包做类型检查
 ```
 
 ## 发布
 
-两个包以**锁步**方式（相同版本、同时发布）发布到 npm，均为 public 无 scope
-包。用 `pnpm version:set <semver>` 更新版本号，用 `pnpm release` 发布。完整
+两个包以**锁步**方式（相同版本、同时发布）发布到 npm，均为 `byterm` org 下的
+public scoped 包。用 `pnpm version:set <semver>` 更新版本号，用 `pnpm release` 发布。完整
 流程见 **[RELEASING.md](RELEASING.md)** —— 注意必须使用 **pnpm 而非
 `npm publish`**（只有 pnpm 会把 `workspace:^` 链接改写为真实版本范围）。

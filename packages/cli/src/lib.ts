@@ -1,9 +1,9 @@
 /**
- * Library entry for `agc-cli` — the typed helpers and config types consumed by
+ * Library entry for `@byterm/agc-cli` — the typed helpers and config types consumed by
  * `.agc/release.ts` / `.agc/test.ts`.
  *
  * ```ts
- * import { defineRelease } from 'agc-cli';
+ * import { defineRelease } from '@byterm/agc-cli';
  * export default defineRelease({ packageName: 'com.example.app', file: './entry.app' });
  * ```
  */

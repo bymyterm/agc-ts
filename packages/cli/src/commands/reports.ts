@@ -1,7 +1,7 @@
 import type { Command } from 'commander';
 import { withClient, parseData } from '../run';
 import { output, printKeyValue } from '../output';
-import type { MetricQuery } from 'agc-sdk';
+import type { MetricQuery } from '@byterm/agc-sdk';
 
 /** Parse a date/epoch string into epoch milliseconds. */
 function toEpochMs(value: string): number {

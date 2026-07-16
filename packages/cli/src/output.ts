@@ -1,6 +1,6 @@
 import Table from 'cli-table3';
 import pc from 'picocolors';
-import { AgcApiError, AgcHttpError, AgcError } from 'agc-sdk';
+import { AgcApiError, AgcHttpError, AgcError } from '@byterm/agc-sdk';
 import { maskDeep, maskField } from './mask';
 
 let jsonMode = false;

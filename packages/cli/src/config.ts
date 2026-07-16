@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { AgcClient, loadCredentialsFromFile, type AgcSite } from 'agc-sdk';
+import { AgcClient, loadCredentialsFromFile, type AgcSite } from '@byterm/agc-sdk';
 
 export interface GlobalOptions {
   credentials?: string;

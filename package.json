@@ -7,8 +7,8 @@
     "build": "pnpm -r build",
     "clean": "pnpm -r clean",
     "typecheck": "pnpm -r typecheck",
-    "cli": "pnpm --filter agc-cli exec agc",
-    "dev:cli": "pnpm --filter agc-cli dev",
+    "cli": "pnpm --filter @byterm/agc-cli exec agc",
+    "dev:cli": "pnpm --filter @byterm/agc-cli dev",
     "version:set": "node scripts/set-version.mjs",
     "release": "pnpm build && pnpm -r publish"
   },

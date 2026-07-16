@@ -6,7 +6,7 @@
  *
  * ```ts
  * // .agc/release.ts
- * import { defineRelease } from 'agc-cli';
+ * import { defineRelease } from '@byterm/agc-cli';
  * export default defineRelease({ packageName: 'com.example.app', file: './entry.app' });
  * ```
  */

@@ -1,5 +1,5 @@
 /**
- * agc-sdk — AppGallery Connect API client for Node.js (Service Account auth).
+ * @byterm/agc-sdk — AppGallery Connect API client for Node.js (Service Account auth).
  */
 export { AgcClient } from './client';
 export type { AgcClientOptions } from './client';

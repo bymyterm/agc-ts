@@ -1,5 +1,5 @@
 {
-  "name": "agc-cli",
+  "name": "@byterm/agc-cli",
   "version": "0.1.0",
   "description": "Command-line interface for the AppGallery Connect API",
   "keywords": [
@@ -12,6 +12,13 @@
   ],
   "license": "MIT",
   "author": "Term",
+  "repository": {
+    "type": "git",
+    "url": "git+https://gitcode.com/term-app/agc-ts.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://gitcode.com/term-app/agc-ts#readme",
+  "bugs": "https://gitcode.com/term-app/agc-ts/issues",
   "main": "dist/lib.js",
   "types": "dist/lib.d.ts",
   "exports": {
@@ -37,7 +44,7 @@
     "prepublishOnly": "pnpm run clean && pnpm run build"
   },
   "dependencies": {
-    "agc-sdk": "workspace:^",
+    "@byterm/agc-sdk": "workspace:^",
     "cli-table3": "^0.6.5",
     "commander": "^12.1.0",
     "jiti": "^2.4.2",

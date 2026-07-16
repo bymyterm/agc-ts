@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
-import type { AgcClient } from 'agc-sdk';
-import { PackageCompileState } from 'agc-sdk';
+import type { AgcClient } from '@byterm/agc-sdk';
+import { PackageCompileState } from '@byterm/agc-sdk';
 import type { ReleaseConfig, TestConfig, LangDeviceFiles } from './config-schema';
 
 /** Progress sink — the CLI wires this to `progress()`. */

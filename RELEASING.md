@@ -1,15 +1,17 @@
 # Releasing
 
-`agc-sdk` and `agc-cli` are versioned **in lockstep** — they always share one
-version and are published together. The CLI depends on the SDK via
-`agc-sdk: workspace:^`, which pnpm rewrites to `^<version>` at publish time.
+`@byterm/agc-sdk` and `@byterm/agc-cli` are versioned **in lockstep** — they
+always share one version and are published together. The CLI depends on the SDK
+via `@byterm/agc-sdk: workspace:^`, which pnpm rewrites to `^<version>` at
+publish time.
 
-Both are published as **public, unscoped** npm packages.
+Both are published as **public, scoped** npm packages under the `byterm` org.
 
 ## Prerequisites
 
 - Logged in to npm with publish rights: `npm whoami` (else `npm login`).
-- The names `agc-sdk` and `agc-cli` must be available (or already yours) on npm.
+- Your npm account must be a member of the **`byterm` org** with publish
+  permission (both packages publish under the `@byterm` scope).
 - A clean working tree on the release commit.
 
 ## Steps
@@ -33,9 +35,9 @@ Both are published as **public, unscoped** npm packages.
    rewritten to a real range):
 
    ```bash
-   pnpm --filter agc-sdk pack --pack-destination /tmp
-   pnpm --filter agc-cli pack --pack-destination /tmp
-   # inspect: agc-cli's package.json should show  "agc-sdk": "^0.2.0"
+   pnpm --filter @byterm/agc-sdk pack --pack-destination /tmp
+   pnpm --filter @byterm/agc-cli pack --pack-destination /tmp
+   # inspect: @byterm/agc-cli's package.json should show  "@byterm/agc-sdk": "^0.2.0"
    ```
 
 4. **Publish** (pnpm publishes in dependency order — SDK first, then CLI):
@@ -69,8 +71,3 @@ tarball, producing a broken package that cannot be installed.
   is always fresh in the published tarball.
 - `dist/` and `node_modules/` are gitignored; each package publishes only
   `dist`, `README.md`, and `LICENSE` (see its `files` field).
-
-## TODO before first publish
-
-- Set a `repository` (and `homepage`/`bugs`) field in both `package.json` files
-  once the code has a git remote — npm shows a warning without it.

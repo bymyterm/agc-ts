@@ -9,8 +9,8 @@ This is a pnpm workspace with two packages:
 
 | Package | Description |
 | --- | --- |
-| [`agc-sdk`](packages/sdk) | Typed API client (auth, HTTP, resources) |
-| [`agc-cli`](packages/cli) | `agc` command-line tool with formatted output |
+| [`@byterm/agc-sdk`](packages/sdk) | Typed API client (auth, HTTP, resources) |
+| [`@byterm/agc-cli`](packages/cli) | `agc` command-line tool with formatted output |
 
 Docs: **[CLI reference](packages/cli/README.md)** ·
 **[Workflows](WORKFLOWS.md)** (release / test) · **[Releasing](RELEASING.md)**.
@@ -24,7 +24,7 @@ Docs: **[CLI reference](packages/cli/README.md)** ·
 
 ```bash
 pnpm install
-pnpm build          # builds agc-sdk then agc-cli
+pnpm build          # builds @byterm/agc-sdk then @byterm/agc-cli
 ```
 
 ## Authentication (Service Account only)
@@ -49,7 +49,7 @@ step for Service Account auth.
 # after `pnpm build`, run via node…
 node packages/cli/dist/index.js --help
 # …or link it globally
-pnpm --filter agc-cli exec npm link   # exposes `agc`
+pnpm --filter @byterm/agc-cli exec npm link   # exposes `agc`
 ```
 
 Credentials are resolved in this order:
@@ -109,7 +109,7 @@ response for scripting.
 ## SDK
 
 ```ts
-import { AgcClient } from 'agc-sdk';
+import { AgcClient } from '@byterm/agc-sdk';
 
 const agc = AgcClient.fromFile('./my-key.private.json', { site: 'CN' });
 
@@ -149,15 +149,16 @@ The domain must match the project's configured data-processing location.
 ## Development
 
 ```bash
-pnpm --filter agc-sdk build      # compile SDK
-pnpm --filter agc-cli dev        # run CLI via ts-node (e.g. append: -c key.json auth whoami)
+pnpm --filter @byterm/agc-sdk build      # compile SDK
+pnpm --filter @byterm/agc-cli dev        # run CLI via ts-node (e.g. append: -c key.json auth whoami)
 pnpm -r typecheck                 # typecheck both packages
 ```
 
 ## Publishing
 
 Both packages are published to npm **in lockstep** (same version, together) as
-public unscoped packages. Bump with `pnpm version:set <semver>` and publish with
+public scoped packages under the `byterm` org. Bump with
+`pnpm version:set <semver>` and publish with
 `pnpm release`. See **[RELEASING.md](RELEASING.md)** for the full flow — and note
 you must publish with **pnpm, not `npm publish`** (only pnpm rewrites the
 `workspace:^` link to a real range).

@@ -20,7 +20,7 @@ importers:
 
   packages/cli:
     dependencies:
-      agc-sdk:
+      '@byterm/agc-sdk':
         specifier: workspace:^
         version: link:../sdk
       cli-table3:
