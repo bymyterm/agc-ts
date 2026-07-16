@@ -1,0 +1,40 @@
+{
+  "name": "agc-sdk",
+  "version": "0.1.0",
+  "description": "AppGallery Connect API SDK for Node.js (Service Account auth)",
+  "keywords": [
+    "appgallery",
+    "appgallery-connect",
+    "agc",
+    "huawei",
+    "harmonyos",
+    "api",
+    "sdk"
+  ],
+  "license": "MIT",
+  "author": "Term",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepublishOnly": "pnpm run clean && pnpm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

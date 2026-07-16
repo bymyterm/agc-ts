@@ -1,0 +1,55 @@
+/**
+ * agc-sdk — AppGallery Connect API client for Node.js (Service Account auth).
+ */
+export { AgcClient } from './client';
+export type { AgcClientOptions } from './client';
+
+export {
+  ServiceAccountAuth,
+  loadCredentialsFromFile,
+  validateCredentials,
+} from './auth/serviceAccount';
+export type { ServiceAccountCredentials } from './auth/serviceAccount';
+
+export { SITE_DOMAINS, resolveBaseUrl } from './config';
+export type { AgcSite } from './config';
+
+export { HttpClient, assertRet } from './http';
+export type { HttpClientOptions, RequestOptions } from './http';
+
+export { AgcError, AgcCredentialsError, AgcHttpError, AgcApiError } from './errors';
+
+export type { ConnectRet, AgcResponse, QueryParams, QueryValue } from './types';
+
+// Resource classes + their response types
+export { PublishingResource, PackageCompileState } from './resources/publishing';
+export type {
+  AppInfo,
+  AppInfoResponse,
+  LanguageInfo,
+  AppIdListResponse,
+  CompileStatusResponse,
+  VersionListResponse,
+  UpdatePackageResponse,
+  WaitForCompileOptions,
+  PackageState,
+} from './resources/publishing';
+
+export { ProvisioningResource } from './resources/provisioning';
+export type { CreateAppIdResponse } from './resources/provisioning';
+
+export { TestingResource } from './resources/testing';
+export type {
+  CreateTestVersionBody,
+  CreateTestVersionResponse,
+  AddTestPackageBody,
+  AddTestPackageResponse,
+} from './resources/testing';
+
+export { ReportsResource } from './resources/reports';
+export type { MetricQuery } from './resources/reports';
+
+export { UploadResource } from './resources/upload';
+export type { CommonUrlInfo, UploadUrlResponse } from './resources/upload';
+
+export { DomainResource } from './resources/domain';

@@ -1,0 +1,351 @@
+# Workflows
+
+The `agc` CLI wraps the individual AppGallery Connect API calls into two
+end-to-end **workflows** for the tasks you run most often:
+
+- [`release create`](#release-workflow) — publish a production release
+- [`test create`](#test-workflow) — create a test (beta) version
+
+Each workflow can be driven two ways:
+
+- **Config file** (recommended for a project) — a typed
+  [`.agc/release.ts` / `.agc/test.ts`](#config-files-agcreleasets--agctestts) run
+  with `agc release run` / `agc test run`.
+- **Imperative flags** — `agc release create <appId> <file> [flags]`, handy for
+  one-offs and CI scripts.
+
+Both are thin choreography over the same primitives you can call by hand
+(`upload`, `app update-package`, `app submit`, `test new-version`, …). They exist
+so you don't have to script the ordering, the ID plumbing, and the
+wait-for-compile polling yourself.
+
+## Design principles
+
+- **Prepare by default, submit explicitly.** Submitting sends the build to
+  Huawei review — an outward-facing action you'd otherwise undo with
+  `cancel-review`. So a bare `create` runs every step *except* submit; you add
+  `--submit` to actually submit.
+- **stdout is for the result, stderr is for progress.** Step-by-step progress
+  streams to **stderr**; the final summary object goes to **stdout**. With
+  `--json` you therefore still get exactly one parseable JSON document on
+  stdout, and progress lines are suppressed.
+- **Each step prints the ID it produced.** If a run fails partway, the summary
+  (or the last progress line) tells you the `objectId` / `packageId` /
+  `versionId` reached, so you can resume with the low-level commands.
+- **Non-zero exit on failure**, including a compile failure or a wait timeout.
+
+## Prerequisites
+
+1. A Service Account credential file, resolvable by the CLI (see the
+   [CLI README](packages/cli/README.md#authentication)).
+2. The **app already exists** in AGC — neither workflow creates the app. Use
+   `agc create-appid` or the AGC console first, and note the `appId`
+   (`agc app appid <packageName>` resolves a package name to its id).
+3. For a production release, the app's **content rating** must already be set
+   (in the AGC console, or via the SDK's `publishing.applyAgeRating`) or submit
+   will be rejected.
+4. The Service Account's **role must grant the relevant API group**. Publishing
+   and Testing are separate permissions; a Testing call with a Publishing-only
+   account returns `205524993 "client token auth failed"`.
+
+---
+
+## Config files (`.agc/release.ts` / `.agc/test.ts`)
+
+Instead of passing many flags, a project keeps its release/test definition as a
+typed config file. Import the `define*` helper from `agc-cli` for full
+autocomplete and type-checking:
+
+```ts
+// .agc/release.ts
+import { defineRelease } from 'agc-cli';
+
+export default defineRelease({
+  packageName: 'com.example.app',        // or appId
+  file: './build/entry.app',
+  notes: {
+    'zh-CN': '修复若干已知问题，提升稳定性。',
+    'en-US': 'Bug fixes and stability improvements.',
+  },
+  materials: {
+    icon: { 'zh-CN': { 4: './store/icon.png' } },
+    screenshots: {
+      'zh-CN': { 4: ['./store/zh/1.png', './store/zh/2.png'] },
+      'en-US': { 4: ['./store/en/1.png', './store/en/2.png'] },
+    },
+  },
+  compile: { initialDelay: 120 },
+  submit: false,                          // safe default; --submit overrides
+});
+```
+
+```ts
+// .agc/test.ts
+import { defineTest } from 'agc-cli';
+
+export default defineTest({
+  packageName: 'com.example.app',
+  file: './build/entry.app',
+  releaseType: 6,
+  testType: 3,
+  desc: 'beta build',
+  submit: false,
+});
+```
+
+Run them:
+
+```bash
+agc release run                 # loads .agc/release.ts (or .mjs/.js/.json)
+agc release run --submit        # override: submit for review
+agc release run --config .agc/staging.release.ts
+agc test run --submit
+```
+
+Details:
+
+- **Formats & lookup.** `agc release run` searches `.agc/release.{ts,mts,cts,mjs,cjs,js,json}`
+  (first match wins), or use `--config <path>`. TypeScript is loaded directly
+  via [jiti](https://github.com/unjs/jiti) — no build step. The file must
+  `export default` the config.
+- **`appId` vs `packageName`.** Give either; a `packageName` is resolved to its
+  appId automatically.
+- **File paths** (`file`, `materials`) are resolved relative to the current
+  working directory (run from the project root).
+- **Flag overrides.** `--submit` / `--skip-submit` and (for release)
+  `--release-time` override the config; `--site` overrides `config.site`.
+- **Materials.** Each path under `materials.icon` / `materials.screenshots` is
+  uploaded and bound via `app-file-info`, keyed by language → numeric
+  `deviceType` (e.g. `4` = phone). `screenshots` values may be a single path or
+  an ordered array.
+- **Config = flags.** `release run` and `release create` share one engine, so
+  the [steps](#release-workflow) and [safety model](#design-principles) are
+  identical; the config file just supplies the same values.
+
+### Config reference
+
+`ReleaseConfig`: `appId?` · `packageName?` · `file` · `fileName?` ·
+`cnMainland?` · `notes?` (string or `{ [lang]: string }`) · `notesLang?` ·
+`materials?` (`{ icon?, screenshots? }`) · `releaseTime?` · `submitBody?` ·
+`submit?` · `compile?` (`{ wait?, initialDelay?, pollInterval?, timeout? }`) ·
+`site?`
+
+`TestConfig`: `appId?` · `packageName?` · `file` · `fileName?` · `cnMainland?` ·
+`releaseType?` · `testType?` · `desc?` · `distributeMode?` · `submit?` · `site?`
+
+---
+
+## Release workflow
+
+```
+agc release create <appId> <file> [--submit]
+```
+
+### What it does
+
+| Step | Action | Underlying call |
+| --- | --- | --- |
+| 1 | Upload the package file, computing its SHA-256 | `GET publish/v2/upload-url/for-obs` + PUT to the returned URL |
+| 2 | Bind the uploaded file to the app → `packageId` | `PUT publish/v3/app-package-info?appId=` |
+| 3 | Wait until the package finishes compiling/parsing | poll `GET publish/v3/package/compile/status` |
+| 4 | *(with `--submit`)* Submit the app for review | `POST publish/v3/app-submit?appId=` |
+
+AGC parses uploaded packages asynchronously and advises waiting ~2 minutes
+before submitting. Step 3 polls the package's `successStatus` until it is
+**ready**:
+
+| `successStatus` | Meaning | Workflow behavior |
+| --- | --- | --- |
+| `1` | parsing | keep polling |
+| `0` | ready | proceed |
+| `2` | failed | abort with a non-zero exit |
+
+### Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--submit` | off | Submit for review after compile (otherwise stop) |
+| `--release-time <t>` | — | Scheduled release time, UTC `yyyy-MM-ddTHH:mm:ssZZ` (omit = release immediately on approval) |
+| `--name <fileName>` | file's basename | Override the file name sent to AGC |
+| `--cn-mainland <0\|1>` | — | `chineseMainlandFlag` (required if the developer is registered outside mainland China) |
+| `--no-wait` | waits | Skip step 3 entirely |
+| `--initial-delay <s>` | `0` | Delay before the first compile poll — set `~120` to match AGC's advice |
+| `--poll-interval <s>` | `15` | Seconds between compile polls |
+| `--wait-timeout <s>` | `600` | Give up (non-zero exit) after this long |
+| `-d, --data <json>` | — | Extra fields merged into the submit body |
+
+### Examples
+
+```bash
+# Prepare a release: upload, bind, wait for compile — but do NOT submit.
+agc release create 1234567890 ./entry.app --initial-delay 120
+
+# Full release, submitted immediately on approval.
+agc release create 1234567890 ./entry.app --submit
+
+# Full release, scheduled for a specific time.
+agc release create 1234567890 ./entry.app --submit \
+  --release-time 2026-08-01T00:00:00+0800
+
+# Machine-readable: one JSON summary on stdout, progress on stderr.
+agc release create 1234567890 ./entry.app --submit --json
+```
+
+### Output
+
+Human mode streams progress to stderr and prints a summary table on stdout:
+
+```
+→ Uploading ./entry.app…
+→ Binding package (objectId CN/2026…/entry.app)…
+→ Waiting for package to compile…
+→   …15s: 1573…=parsing
+→   …30s: 1573…=ready
+→ Submitting for review…
+┌──────────────┬───────────────────────────┐
+│ appId        │ 1234567890       │
+│ objectId     │ CN/2026…/entry.app        │
+│ packageId    │ 1573…                     │
+│ compileState │ ready                     │
+│ submitted    │ true                      │
+└──────────────┴───────────────────────────┘
+✓ Release submitted for review.
+```
+
+With `--json`, stdout is just:
+
+```json
+{
+  "appId": "1234567890",
+  "objectId": "CN/2026…/entry.app",
+  "packageId": "1573…",
+  "compileState": "ready",
+  "releaseTime": null,
+  "submitted": true
+}
+```
+
+### Equivalent manual steps
+
+```bash
+oid=$(agc upload 6917… ./entry.app --json | jq -r .objectId)
+pkg=$(agc app update-package 6917… -d "{\"fileName\":\"entry.app\",\"objectId\":\"$oid\"}" --json | jq -r .packageId)
+# wait ~2 min, then poll until successStatus = 0
+agc app compile-status 6917… "$pkg"
+agc app submit 6917… --release-time 2026-08-01T00:00:00+0800
+```
+
+---
+
+## Test workflow
+
+```
+agc test create <appId> <file> [--submit]
+```
+
+### What it does
+
+| Step | Action | Underlying call |
+| --- | --- | --- |
+| 1 | Create a draft test version → `versionId` | `POST publish/v2/test/app/version?appId=` |
+| 2 | Upload the package file | upload URL + PUT (as in the release flow) |
+| 3 | Attach the package to the draft version | `POST publish/v2/test/version/pkg?appId=` |
+| 4 | *(with `--submit`)* Submit the test version | `POST publish/v2/test/app/version/submit?appId=` |
+
+Inviting testers is **not** part of this workflow — it needs group and member
+setup. Use `test create-group` and `test invite` (see the
+[CLI README](packages/cli/README.md#test-testing)); member add/notify are
+available on the SDK (`testing.addMembers`, `testing.notifyMembers`) if not yet
+exposed as CLI commands.
+
+### Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--submit` | off | Submit the test version after attaching (otherwise stop) |
+| `--release-type <n>` | `6` | Release type (`6` = HarmonyOS test) |
+| `--test-type <n>` | — | Test type (e.g. `3`) |
+| `--desc <text>` | — | Version description |
+| `--distribute-mode <n>` | `1` | Package distribution mode |
+| `--name <fileName>` | file's basename | Override the uploaded file name |
+| `--cn-mainland <0\|1>` | — | `chineseMainlandFlag` |
+
+### Examples
+
+```bash
+# Prepare a test version (create + upload + attach), don't submit yet.
+agc test create 1234567890 ./entry.app --desc "beta build"
+
+# Create and submit for test review in one shot.
+agc test create 1234567890 ./entry.app --desc "beta build" \
+  --test-type 3 --submit
+```
+
+### Output
+
+`--json` summary on stdout:
+
+```json
+{
+  "appId": "1234567890",
+  "versionId": "1991…",
+  "objectId": "CN/2026…/entry.app",
+  "submitted": false
+}
+```
+
+### Equivalent manual steps
+
+```bash
+vid=$(agc test new-version 6917… -d '{"releaseType":6,"testType":3,"testDesc":"beta"}' --json | jq -r .versionId)
+agc test add-package 6917… ./entry.app --distribute-mode 1
+agc test submit 6917… "$vid"
+```
+
+---
+
+## Using the workflows from the SDK
+
+The CLI orchestration is intentionally thin — you can reproduce it with the SDK.
+The one reusable helper is `waitForPackageCompile`:
+
+```ts
+import { AgcClient, PackageCompileState } from 'agc-sdk';
+
+const agc = AgcClient.fromFile('./key.private.json');
+
+// Release: upload → bind → wait → submit
+const { objectId } = await agc.upload.uploadFile({ appId, filePath: './entry.app' });
+const { packageId } = await agc.publishing.updatePackageInfo(appId, {
+  fileName: 'entry.app',
+  objectId,
+});
+await agc.publishing.waitForPackageCompile(
+  { appId, pkgIds: packageId! },
+  { initialDelayMs: 120_000, pollIntervalMs: 15_000, timeoutMs: 600_000,
+    onPoll: (states) => console.log(states.map((s) => s.successStatus)) },
+);
+await agc.publishing.submitPublish({ appId });
+
+// Test: create → upload → attach → submit
+const { versionId } = await agc.testing.createVersion(appId, {
+  releaseType: 6, testType: 3, testDesc: 'beta', onshelfSelfDetect: 1,
+});
+await agc.testing.addPackage(appId, { distributeMode: 1, file: { fileName: 'entry.app', objectId } });
+await agc.testing.submitVersion(appId, versionId!);
+```
+
+`waitForPackageCompile` resolves with the final package states, throws on a
+`PackageCompileState.Failed` package, and throws on timeout.
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause & fix |
+| --- | --- |
+| `205524993 client token auth failed` | The Service Account's role doesn't cover that API group (e.g. Testing). Grant the role in AGC, or use an account that has it. |
+| `Timed out … waiting for package compile` | Large package or slow parsing. Raise `--wait-timeout`, or add `--initial-delay 120` so the first poll happens after AGC has started parsing. |
+| `Package compile failed …` | AGC rejected the package (bad signing, wrong bundle, etc.). Inspect it in the AGC console; fix and re-run. |
+| Submit rejected for a fresh app | Content rating / required app info not set. Complete it in the console (or via the API) before `--submit`. |
+| `Cannot submit: AGC did not return a versionId` (test) | The create-version response had no `versionId`; run `test new-version` and inspect `--json` to see the raw response. |

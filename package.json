@@ -1,0 +1,24 @@
+{
+  "name": "agc-ts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AppGallery Connect API SDK + CLI for Node.js (TypeScript)",
+  "scripts": {
+    "build": "pnpm -r build",
+    "clean": "pnpm -r clean",
+    "typecheck": "pnpm -r typecheck",
+    "cli": "pnpm --filter agc-cli exec agc",
+    "dev:cli": "pnpm --filter agc-cli dev",
+    "version:set": "node scripts/set-version.mjs",
+    "release": "pnpm build && pnpm -r publish"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "packageManager": "pnpm@11.13.1+sha512.b2fc7683b8a6525414e7d13e1ba28caaddde96bf66ec540bfaeb7e702b81f3e0be4d1f295edf7f9fe0396740a8dce4509c582ddf79891f4543fea32d37645f25"
+}
