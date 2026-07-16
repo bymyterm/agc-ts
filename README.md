@@ -1,94 +1,91 @@
 # agc-ts
 
-A Node.js + TypeScript SDK and CLI for the **AppGallery Connect (AGC) API**, using
-**Service Account** authentication.
+[English](README.en.md) | 简体中文
 
-This is a pnpm workspace with two packages:
+面向 **AppGallery Connect（AGC）API** 的 Node.js + TypeScript SDK 与 CLI，使用**服务账号（Service Account）**认证。
 
-| Package | Description |
+本仓库是一个 pnpm workspace，包含两个包：
+
+| 包 | 说明 |
 | --- | --- |
-| [`agc-sdk`](packages/sdk) | Typed API client (auth, HTTP, resources) |
-| [`agc-cli`](packages/cli) | `agc` command-line tool with formatted output |
+| [`agc-sdk`](packages/sdk) | 类型化的 API 客户端（认证、HTTP、资源封装） |
+| [`agc-cli`](packages/cli) | 带格式化输出的 `agc` 命令行工具 |
 
-Docs: **[CLI reference](packages/cli/README.md)** ·
-**[Workflows](WORKFLOWS.md)** (release / test) · **[Releasing](RELEASING.md)**.
+文档：**[CLI 参考](packages/cli/README.md)** · **[工作流](WORKFLOWS.md)**（release / test）· **[发布流程](RELEASING.md)**。
 
-## Requirements
+## 环境要求
 
-- Node.js >= 18 (uses the built-in `fetch` and WebCrypto)
+- Node.js >= 18（使用内置 `fetch` 与 WebCrypto）
 - pnpm
 
-## Install & build
+## 安装与构建
 
 ```bash
 pnpm install
-pnpm build          # builds agc-sdk then agc-cli
+pnpm build          # 先构建 agc-sdk，再构建 agc-cli
 ```
 
-## Authentication (Service Account only)
+## 认证（仅支持服务账号）
 
-1. In AGC → **Users and permissions → API key → Connect API → Service Account**,
-   create a **developer-level** Service Account and download the
-   `*.private.json` credential file.
-2. Point the SDK/CLI at that file.
+1. 在 AGC → **用户和权限 → API 密钥 → Connect API → 服务账号** 中，
+   创建**开发者级别**的服务账号，并下载 `*.private.json` 凭据文件。
+2. 将 SDK/CLI 指向该文件。
 
-The SDK signs a **PS256 JWT** (`RSASSA-PSS`, SHA-256) from `key_id`,
-`sub_account` and `private_key`, and sends it directly as
-`Authorization: Bearer <jwt>`. Tokens are cached and refreshed automatically
-(1 h lifetime, refreshed ~5 min early). There is **no** separate token-exchange
-step for Service Account auth.
+SDK 使用 `key_id`、`sub_account` 和 `private_key` 签名一个 **PS256 JWT**
+（`RSASSA-PSS`，SHA-256），并直接作为 `Authorization: Bearer <jwt>` 发送。
+Token 会自动缓存和刷新（有效期 1 小时，提前约 5 分钟刷新）。服务账号认证
+**没有**单独的换 token 步骤。
 
-> Keep the credential file secret. The workspace `.gitignore` excludes
-> `*.private.json`, `agc-credentials.json` and `.agc/`.
+> 请妥善保管凭据文件。workspace 的 `.gitignore` 已排除
+> `*.private.json`、`agc-credentials.json` 和 `.agc/`。
 
 ## CLI
 
 ```bash
-# after `pnpm build`, run via node…
+# 执行 `pnpm build` 后，可通过 node 运行…
 node packages/cli/dist/index.js --help
-# …or link it globally
-pnpm --filter agc-cli exec npm link   # exposes `agc`
+# …或全局 link
+pnpm --filter agc-cli exec npm link   # 之后可直接使用 `agc`
 ```
 
-Credentials are resolved in this order:
+凭据按以下顺序解析：
 
 1. `--credentials <path>`
 2. `$AGC_CREDENTIALS`
 3. `./agc-credentials.json`
 4. `~/.agc/credentials.json`
 
-Global flags: `--site CN|DE|SG|RU` (or an explicit base URL), `--json` (JSON
-output), `--no-mask` (disable redaction of secrets/PII — on by default),
-`--verbose` (log requests), `--timeout <seconds>`.
+全局参数：`--site CN|DE|SG|RU`（或显式指定 base URL）、`--json`（JSON 输出）、
+`--no-mask`（关闭敏感信息脱敏——默认开启）、`--verbose`（打印请求日志）、
+`--timeout <秒>`。
 
-> Sensitive values (tokens, private keys, developer email/phone/name, signed
-> URLs) are **redacted by default** in all CLI output. Identifiers like `appId`
-> and `versionId` are not. Use `--no-mask` for the raw payload.
+> 敏感值（token、私钥、开发者邮箱/电话/姓名、签名 URL 等）在所有 CLI 输出中
+> **默认脱敏**。`appId`、`versionId` 等标识符不脱敏。需要原始数据时请使用
+> `--no-mask`。
 
-**Full command reference: [`packages/cli/README.md`](packages/cli/README.md)**
-— every command, its options, output modes, exit codes, and scripting/agent
-usage.
+**完整命令参考：[`packages/cli/README.md`](packages/cli/README.md)**
+—— 包含每条命令的选项、输出模式、退出码，以及脚本/Agent 用法。
 
-### Examples
+### 示例
 
 ```bash
 agc auth whoami
-agc auth token                                   # print a bearer JWT
+agc auth token                                   # 打印一个 bearer JWT
 
-agc app info 1234567890 --lang zh-CN             # query app info (formatted)
-agc app appid com.example.app                    # package name → appId
+agc app info 1234567890 --lang zh-CN             # 查询应用信息（格式化输出）
+agc app appid com.example.app                    # 包名 → appId
 agc app versions --app-id 1234567890 --state 1
 
-# Workflows (prepare by default; add --submit to send to review)
-agc release create 1234567890 ./app.app          # upload → bind → wait for compile
+# 工作流（默认只做准备；加 --submit 才会送审）
+agc release create 1234567890 ./app.app          # 上传 → 绑定 → 等待编译
 agc release create 1234567890 ./app.app --submit --release-time 2026-08-01T00:00:00+0800
 agc test create 1234567890 ./app.app --desc beta --submit
 
-# …or define the release once in a typed .agc/release.ts and run it:
-agc release run --submit                          # see WORKFLOWS.md
+# …或在 .agc/release.ts 中定义一次发布流程，然后运行：
+agc release run --submit                          # 见 WORKFLOWS.md
 
-# …or the individual steps
-agc upload 1234567890 ./app.app                  # → prints objectId
+# …或执行单个步骤
+agc upload 1234567890 ./app.app                  # → 打印 objectId
 agc app update-package 1234567890 -d '{"fileName":"app.app","objectId":"CN/..."}'
 agc app compile-status 1234567890 10004151
 agc app submit 1234567890 --release-time 2026-01-01T00:00:00+0800
@@ -100,9 +97,8 @@ agc create-appid --project-id 10059 --name "My App" --package-name com.example.a
 agc report crash 1234567890 --start 2026-01-01 --end 2026-01-08 --json
 ```
 
-Any endpoint whose body is complex accepts `-d/--data` as inline JSON,
-`@file.json`, or `-` to read JSON from stdin. Use `--json` to get the raw API
-response for scripting.
+请求体复杂的接口均支持用 `-d/--data` 传入内联 JSON、`@file.json`，或用 `-`
+从 stdin 读取 JSON。脚本场景请配合 `--json` 获取原始 API 响应。
 
 ## SDK
 
@@ -114,48 +110,47 @@ const agc = AgcClient.fromFile('./my-key.private.json', { site: 'CN' });
 const res = await agc.publishing.getAppInfo({ appId: '1234567890', lang: 'zh-CN' });
 console.log(res.appInfo?.versionNumber);
 
-// Upload a package and bind it
+// 上传软件包并绑定
 const { objectId } = await agc.upload.uploadFile({ appId: '1234567890', filePath: './app.app' });
 await agc.publishing.updatePackageInfo('1234567890', { fileName: 'app.app', objectId });
 await agc.publishing.submitPublish({ appId: '1234567890' });
 ```
 
-Errors are typed: `AgcCredentialsError`, `AgcHttpError` (transport/non-2xx),
-`AgcApiError` (2xx with non-zero `ret.code`). The client automatically checks
-the `ret` envelope and throws `AgcApiError` on business failures.
+错误是类型化的：`AgcCredentialsError`、`AgcHttpError`（传输层/非 2xx）、
+`AgcApiError`（2xx 但 `ret.code` 非 0）。客户端会自动检查 `ret` 信封，
+业务失败时抛出 `AgcApiError`。
 
-### Resource coverage
+### 资源覆盖
 
-`agc.publishing`, `agc.provisioning`, `agc.testing`, `agc.reports`,
-`agc.upload`, `agc.domain` — covering the Publishing, Provisioning, Testing,
-Reports, Upload Management and Domain Management API groups. Method names map
-1:1 to AGC endpoints (see each resource in [`packages/sdk/src/resources`](packages/sdk/src/resources)).
-For anything not yet wrapped, drop to the raw client: `agc.http.get(...)` /
-`.post(...)` etc., which still applies auth and the `ret` check.
+`agc.publishing`、`agc.provisioning`、`agc.testing`、`agc.reports`、
+`agc.upload`、`agc.domain` —— 覆盖 Publishing、Provisioning、Testing、
+Reports、Upload Management 与 Domain Management 各 API 分组。方法名与 AGC
+接口一一对应（见 [`packages/sdk/src/resources`](packages/sdk/src/resources)
+中的各个资源）。尚未封装的接口可直接使用底层客户端：`agc.http.get(...)` /
+`.post(...)` 等，同样会自动附加认证并检查 `ret`。
 
-## Region sites
+## 区域站点
 
-| Site | Domain |
+| 站点 | 域名 |
 | --- | --- |
 | CN | `connect-api.cloud.huawei.com` |
 | DE | `connect-api-dre.cloud.huawei.com` |
 | SG | `connect-api-dra.cloud.huawei.com` |
 | RU | `connect-api-drru.cloud.huawei.com` |
 
-The domain must match the project's configured data-processing location.
+域名必须与项目配置的数据处理位置一致。
 
-## Development
+## 开发
 
 ```bash
-pnpm --filter agc-sdk build      # compile SDK
-pnpm --filter agc-cli dev        # run CLI via ts-node (e.g. append: -c key.json auth whoami)
-pnpm -r typecheck                 # typecheck both packages
+pnpm --filter agc-sdk build      # 编译 SDK
+pnpm --filter agc-cli dev        # 通过 ts-node 运行 CLI（例如追加：-c key.json auth whoami）
+pnpm -r typecheck                 # 对两个包做类型检查
 ```
 
-## Publishing
+## 发布
 
-Both packages are published to npm **in lockstep** (same version, together) as
-public unscoped packages. Bump with `pnpm version:set <semver>` and publish with
-`pnpm release`. See **[RELEASING.md](RELEASING.md)** for the full flow — and note
-you must publish with **pnpm, not `npm publish`** (only pnpm rewrites the
-`workspace:^` link to a real range).
+两个包以**锁步**方式（相同版本、同时发布）发布到 npm，均为 public 无 scope
+包。用 `pnpm version:set <semver>` 更新版本号，用 `pnpm release` 发布。完整
+流程见 **[RELEASING.md](RELEASING.md)** —— 注意必须使用 **pnpm 而非
+`npm publish`**（只有 pnpm 会把 `workspace:^` 链接改写为真实版本范围）。
