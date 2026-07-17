@@ -215,8 +215,10 @@ export default defineRelease({
 });
 ```
 
-`agc release run` accepts `--config <path>`, `--submit` / `--skip-submit`, and
-`--release-time`; `agc test run` accepts `--config`, `--submit` / `--skip-submit`.
+`agc release run` accepts `--config <path>`, `--submit` / `--skip-submit`,
+`--release-time`, and the compile-wait flags (`--no-wait`, `--poll-interval`,
+`--wait-timeout`, `--initial-delay`); `agc test run` accepts `--config`,
+`--submit` / `--skip-submit`.
 See [WORKFLOWS.md → Config files](../../WORKFLOWS.md#config-files-agcreleasets--agctestts)
 for the full schema.
 

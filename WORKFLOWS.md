@@ -113,7 +113,9 @@ Details:
 - **File paths** (`file`, `materials`) are resolved relative to the current
   working directory (run from the project root).
 - **Flag overrides.** `--submit` / `--skip-submit` and (for release)
-  `--release-time` override the config; `--site` overrides `config.site`.
+  `--release-time` and the compile-wait flags (`--no-wait`, `--poll-interval`,
+  `--wait-timeout`, `--initial-delay`) override the config; `--site` overrides
+  `config.site`.
 - **Materials.** Each path under `materials.icon` / `materials.screenshots` is
   uploaded and bound via `app-file-info`, keyed by language → numeric
   `deviceType` (e.g. `4` = phone). `screenshots` values may be a single path or

@@ -1,5 +1,5 @@
 import type { Command } from 'commander';
-import { withClient, parseData } from '../run';
+import { withClient, parseData, dataHelp } from '../run';
 import { output, printKeyValue, success } from '../output';
 
 export function registerDomainCommands(program: Command): void {
@@ -8,7 +8,7 @@ export function registerDomainCommands(program: Command): void {
   domain
     .command('get')
     .description('Query domain configuration (query params from --data)')
-    .requiredOption('-d, --data <json>', 'query params as JSON')
+    .requiredOption('-d, --data <json>', dataHelp('query params'))
     .action(
       withClient(async (client, opts) => {
         const res = await client.domain.getConfig(parseData(opts.data) as Record<string, string>);
@@ -19,7 +19,7 @@ export function registerDomainCommands(program: Command): void {
   domain
     .command('set')
     .description('Create/update domain configuration (body from --data)')
-    .requiredOption('-d, --data <json>', 'config payload as JSON')
+    .requiredOption('-d, --data <json>', dataHelp('config payload'))
     .action(
       withClient(async (client, opts) => {
         const res = await client.domain.setConfig(parseData(opts.data));
@@ -30,7 +30,7 @@ export function registerDomainCommands(program: Command): void {
   domain
     .command('pre-check')
     .description('Pre-check a business-domain configuration (body from --data)')
-    .requiredOption('-d, --data <json>', 'config payload as JSON')
+    .requiredOption('-d, --data <json>', dataHelp('config payload'))
     .action(
       withClient(async (client, opts) => {
         const res = await client.domain.preCheck(parseData(opts.data));
@@ -41,7 +41,7 @@ export function registerDomainCommands(program: Command): void {
   domain
     .command('limits')
     .description('Query modification count / config limits (query params from --data)')
-    .requiredOption('-d, --data <json>', 'query params as JSON')
+    .requiredOption('-d, --data <json>', dataHelp('query params'))
     .action(
       withClient(async (client, opts) => {
         const res = await client.domain.getLimits(parseData(opts.data) as Record<string, string>);

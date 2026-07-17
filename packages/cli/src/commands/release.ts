@@ -1,10 +1,7 @@
 import type { Command } from 'commander';
 import { readFileSync } from 'node:fs';
-import { withClient, parseData, parseIntFlag } from '../run';
-import { createClient, type GlobalOptions } from '../config';
-import { output, printKeyValue, progress, success, setJsonMode, handleError } from '../output';
-import { setMasking } from '../mask';
-import { findConfigFile, loadConfigFile } from '../load-config';
+import { withClient, parseData, parseIntFlag, dataHelp, withConfig } from '../run';
+import { output, printKeyValue, progress, success } from '../output';
 import { runRelease } from '../workflows';
 import type { ReleaseConfig } from '../config-schema';
 
@@ -19,31 +16,32 @@ export function registerReleaseCommands(program: Command): void {
     .option('--submit', 'force submit for review (overrides the config)')
     .option('--skip-submit', 'force NOT submitting (overrides the config)')
     .option('--release-time <t>', 'override the scheduled release time')
-    .action(async (opts, command) => {
-      const globals = command.optsWithGlobals() as GlobalOptions & Record<string, any>;
-      setJsonMode(!!globals.json);
-      setMasking(globals.mask !== false);
-      try {
-        const path = findConfigFile('release', opts.config);
-        if (!path) {
-          throw new Error('No release config found. Create .agc/release.ts (see `agc release create --help`).');
-        }
-        const cfg = await loadConfigFile<ReleaseConfig>(path);
-        const merged: ReleaseConfig = {
+    .option('--no-wait', 'do not wait for package compilation (overrides the config)')
+    .option('--poll-interval <s>', 'seconds between compile-status polls (overrides the config)', parseIntFlag(1))
+    .option('--wait-timeout <s>', 'max seconds to wait for compilation (overrides the config)', parseIntFlag(1))
+    .option('--initial-delay <s>', 'seconds before the first compile poll (overrides the config)', parseIntFlag(0))
+    .action(
+      withConfig(
+        'release',
+        (cfg: ReleaseConfig, opts) => ({
           ...cfg,
           submit: opts.submit ? true : opts.skipSubmit ? false : cfg.submit,
           releaseTime: opts.releaseTime ?? cfg.releaseTime,
-        };
-        const client = createClient({ ...globals, site: globals.site ?? cfg.site });
-        const summary = await runRelease(client, merged, progress);
-        output(summary, () => {
+          compile: {
+            ...cfg.compile,
+            ...(opts.wait === false ? { wait: false } : {}),
+            ...(opts.pollInterval !== undefined ? { pollInterval: opts.pollInterval } : {}),
+            ...(opts.waitTimeout !== undefined ? { timeout: opts.waitTimeout } : {}),
+            ...(opts.initialDelay !== undefined ? { initialDelay: opts.initialDelay } : {}),
+          },
+        }),
+        runRelease,
+        (summary) => {
           printKeyValue(summary as unknown as Record<string, unknown>);
           success(summary.submitted ? 'Release submitted for review.' : 'Release prepared (not submitted).');
-        });
-      } catch (err) {
-        handleError(err);
-      }
-    });
+        },
+      ),
+    );
 
   // ---- Imperative: agc release create <appId> <file> ---------------------
   release
@@ -60,7 +58,7 @@ export function registerReleaseCommands(program: Command): void {
     .option('--notes-file <path>', 'read update notes from a file')
     .option('--notes-lang <lang>', 'language for the update notes (default: the app’s default language)')
     .option('--submit', 'submit the app for review (otherwise stop after compile)')
-    .option('-d, --data <json>', 'extra fields for the submit body as JSON')
+    .option('-d, --data <json>', dataHelp('extra fields for the submit body'))
     .action(
       withClient(async (client, opts, appId, file) => {
         const notes = opts.notesFile ? readFileSync(opts.notesFile, 'utf8').trim() : opts.notes;

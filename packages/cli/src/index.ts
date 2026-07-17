@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Command } from 'commander';
 import { parseIntFlag } from './run';
+import { handleError } from './output';
 import { registerAuthCommands } from './commands/auth';
 import { registerReleaseCommands } from './commands/release';
 import { registerPublishingCommands } from './commands/publishing';
@@ -62,6 +63,5 @@ Examples:
 );
 
 program.parseAsync(process.argv).catch((err) => {
-  process.stderr.write(String(err instanceof Error ? err.stack : err) + '\n');
-  process.exit(1);
+  handleError(err);
 });

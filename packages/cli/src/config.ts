@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import pc from 'picocolors';
 import { AgcClient, loadCredentialsFromFile, type AgcSite } from '@byterm/agc-sdk';
 
 export interface GlobalOptions {
@@ -45,7 +46,7 @@ export function createClient(opts: GlobalOptions): AgcClient {
     site: (opts.site as AgcSite | undefined) ?? 'CN',
     timeoutMs,
     onRequest: opts.verbose
-      ? (info) => process.stderr.write(`\x1b[2m→ ${info.method} ${info.url}\x1b[0m\n`)
+      ? (info) => process.stderr.write(pc.dim(`→ ${info.method} ${info.url}`) + '\n')
       : undefined,
   });
 }

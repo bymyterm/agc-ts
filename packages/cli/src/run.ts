@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { InvalidArgumentError } from 'commander';
+import { InvalidArgumentError, type Command } from 'commander';
 import type { AgcClient } from '@byterm/agc-sdk';
-import { createClient } from './config';
-import { handleError, setJsonMode } from './output';
+import { createClient, type GlobalOptions } from './config';
+import { handleError, output, progress, setJsonMode } from './output';
 import { setMasking } from './mask';
+import { findConfigFile, loadConfigFile } from './load-config';
 
 type Handler = (client: AgcClient, opts: Record<string, any>, ...args: string[]) => Promise<void>;
 
@@ -37,10 +38,15 @@ export function withClient(handler: Handler) {
 export function parseData(value?: string): Record<string, unknown> {
   if (!value) return {};
   let raw = value;
-  if (value.startsWith('@')) {
-    raw = readFileSync(value.slice(1), 'utf8');
-  } else if (value === '-') {
-    raw = readFileSync(0, 'utf8');
+  try {
+    if (value.startsWith('@')) {
+      raw = readFileSync(value.slice(1), 'utf8');
+    } else if (value === '-') {
+      raw = readFileSync(0, 'utf8');
+    }
+  } catch (err) {
+    const where = value === '-' ? 'from stdin' : `file "${value.slice(1)}"`;
+    throw new Error(`Cannot read --data ${where}: ${(err as Error).message}`);
   }
   try {
     const parsed = JSON.parse(raw);
@@ -65,5 +71,41 @@ export function parseIntFlag(min?: number, max?: number) {
     if (min !== undefined && n < min) throw new InvalidArgumentError(`must be >= ${min} (got ${n})`);
     if (max !== undefined && n > max) throw new InvalidArgumentError(`must be <= ${max} (got ${n})`);
     return n;
+  };
+}
+
+/** Standard `-d/--data` description — documents all three input forms. */
+export function dataHelp(subject: string): string {
+  return `${subject} as JSON (inline, @file, or - for stdin)`;
+}
+
+/**
+ * Shared wiring for the config-driven `release run` / `test run` commands:
+ * sets output modes, loads the .agc config file, applies flag overrides,
+ * builds the client (the config's `site` applies only when --site was not
+ * passed) and funnels errors through the shared formatter.
+ */
+export function withConfig<C extends { site?: string }, S>(
+  kind: 'release' | 'test',
+  merge: (cfg: C, opts: Record<string, any>) => C,
+  run: (client: AgcClient, cfg: C, log: (message: string) => void) => Promise<S>,
+  render: (summary: S) => void,
+) {
+  return async (opts: Record<string, any>, command: Command): Promise<void> => {
+    const globals = command.optsWithGlobals() as GlobalOptions & Record<string, any>;
+    setJsonMode(!!globals.json);
+    setMasking(globals.mask !== false);
+    try {
+      const path = findConfigFile(kind, opts.config);
+      if (!path) {
+        throw new Error(`No ${kind} config found. Create .agc/${kind}.ts (see \`agc ${kind} create --help\`).`);
+      }
+      const cfg = merge(await loadConfigFile<C>(path), opts);
+      const client = createClient({ ...globals, site: globals.site ?? cfg.site });
+      const summary = await run(client, cfg, progress);
+      output(summary, () => render(summary));
+    } catch (err) {
+      handleError(err);
+    }
   };
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Command } from 'commander';
-import { withClient, parseData, parseIntFlag } from '../run';
+import { withClient, parseData, parseIntFlag, dataHelp } from '../run';
 import { confirmAction } from '../confirm';
 import { output, printKeyValue, printTable, success, note } from '../output';
 
@@ -113,13 +113,19 @@ export function registerPublishingCommands(program: Command): void {
           state: opts.state,
         });
         output(res, () =>
-          printTable((res.versionList ?? []) as Array<Record<string, unknown>>, [
-            { key: 'versionId' },
-            { key: 'state' },
-            { key: 'releaseType' },
-            { key: 'releasePhase' },
-            { key: 'updateTime' },
-          ]),
+          printTable(
+            ((res.versionList ?? []) as Array<Record<string, unknown>>).map((v) => ({
+              ...v,
+              state: labelState(v.state as number | undefined, RELEASE_STATE),
+            })),
+            [
+              { key: 'versionId' },
+              { key: 'state' },
+              { key: 'releaseType' },
+              { key: 'releasePhase' },
+              { key: 'updateTime' },
+            ],
+          ),
         );
       }),
     );
@@ -148,7 +154,7 @@ export function registerPublishingCommands(program: Command): void {
     .command('submit <appId>')
     .description('Submit the app for review / publishing')
     .option('--release-time <time>', 'scheduled release time (UTC, yyyy-MM-ddTHH:mm:ssZZ)')
-    .option('-d, --data <json>', 'extra body fields as JSON (inline, @file, or - for stdin)')
+    .option('-d, --data <json>', dataHelp('extra body fields'))
     .option('-y, --yes', 'skip the confirmation prompt')
     .action(
       withClient(async (client, opts, appId) => {
@@ -195,7 +201,7 @@ export function registerPublishingCommands(program: Command): void {
   app
     .command('update-info <appId>')
     .description('Update basic app info (body from --data)')
-    .requiredOption('-d, --data <json>', 'fields to update as JSON (inline, @file, or -)')
+    .requiredOption('-d, --data <json>', dataHelp('fields to update'))
     .action(
       withClient(async (client, opts, appId) => {
         const res = await client.publishing.updateAppInfo(appId, parseData(opts.data));
@@ -206,7 +212,7 @@ export function registerPublishingCommands(program: Command): void {
   app
     .command('update-package <appId>')
     .description('Bind an uploaded package file to the app version (body from --data)')
-    .requiredOption('-d, --data <json>', 'package info as JSON (inline, @file, or -)')
+    .requiredOption('-d, --data <json>', dataHelp('package info'))
     .action(
       withClient(async (client, opts, appId) => {
         const res = await client.publishing.updatePackageInfo(appId, parseData(opts.data));
@@ -223,7 +229,7 @@ export function registerPublishingCommands(program: Command): void {
     .option('--name <appName>', 'localized app name')
     .option('--desc <text>', 'app description')
     .option('--brief <text>', 'brief info')
-    .option('-d, --data <json>', 'full language payload as JSON (overrides the flags above)')
+    .option('-d, --data <json>', dataHelp('full language payload') + ' (overrides the flags above)')
     .action(
       withClient(async (client, opts, appId) => {
         const body = opts.data
@@ -238,7 +244,7 @@ export function registerPublishingCommands(program: Command): void {
   app
     .command('update-files <appId>')
     .description('Bind uploaded images/videos (icon, screenshots, …) to the listing (body from --data)')
-    .requiredOption('-d, --data <json>', 'app-file-info payload as JSON (inline, @file, or -)')
+    .requiredOption('-d, --data <json>', dataHelp('app-file-info payload'))
     .action(
       withClient(async (client, opts, appId) => {
         const res = await client.publishing.updateFileInfo(appId, parseData(opts.data));

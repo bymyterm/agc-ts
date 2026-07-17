@@ -1,11 +1,8 @@
 import { basename } from 'node:path';
 import type { Command } from 'commander';
-import { withClient, parseData, parseIntFlag } from '../run';
+import { withClient, parseData, parseIntFlag, dataHelp, withConfig } from '../run';
 import { confirmAction } from '../confirm';
-import { createClient, type GlobalOptions } from '../config';
-import { output, printKeyValue, printTable, progress, success, setJsonMode, handleError } from '../output';
-import { setMasking } from '../mask';
-import { findConfigFile, loadConfigFile } from '../load-config';
+import { output, printKeyValue, printTable, progress, success } from '../output';
 import { runTest } from '../workflows';
 import type { TestConfig } from '../config-schema';
 
@@ -19,30 +16,20 @@ export function registerTestingCommands(program: Command): void {
     .option('--config <path>', 'path to the config file (default: .agc/test.*)')
     .option('--submit', 'force submit for review (overrides the config)')
     .option('--skip-submit', 'force NOT submitting (overrides the config)')
-    .action(async (opts, command) => {
-      const globals = command.optsWithGlobals() as GlobalOptions & Record<string, any>;
-      setJsonMode(!!globals.json);
-      setMasking(globals.mask !== false);
-      try {
-        const path = findConfigFile('test', opts.config);
-        if (!path) {
-          throw new Error('No test config found. Create .agc/test.ts (see `agc test create --help`).');
-        }
-        const cfg = await loadConfigFile<TestConfig>(path);
-        const merged: TestConfig = {
+    .action(
+      withConfig(
+        'test',
+        (cfg: TestConfig, opts) => ({
           ...cfg,
           submit: opts.submit ? true : opts.skipSubmit ? false : cfg.submit,
-        };
-        const client = createClient({ ...globals, site: globals.site ?? cfg.site });
-        const summary = await runTest(client, merged, progress);
-        output(summary, () => {
+        }),
+        runTest,
+        (summary) => {
           printKeyValue(summary as unknown as Record<string, unknown>);
           success(summary.submitted ? 'Test version submitted for review.' : 'Test version prepared (not submitted).');
-        });
-      } catch (err) {
-        handleError(err);
-      }
-    });
+        },
+      ),
+    );
 
   // ---- Workflow: create a test version end-to-end ------------------------
   test
@@ -84,7 +71,7 @@ export function registerTestingCommands(program: Command): void {
   test
     .command('new-version <appId>')
     .description('Create a test version (body from --data)')
-    .requiredOption('-d, --data <json>', 'version payload as JSON')
+    .requiredOption('-d, --data <json>', dataHelp('version payload'))
     .action(
       withClient(async (client, opts, appId) => {
         const res = await client.testing.createVersion(appId, parseData(opts.data));
@@ -136,7 +123,7 @@ export function registerTestingCommands(program: Command): void {
   test
     .command('stop <appId>')
     .description('Stop a test version (body from --data)')
-    .requiredOption('-d, --data <json>', 'version payload as JSON')
+    .requiredOption('-d, --data <json>', dataHelp('version payload (incl. versionId)'))
     .option('-y, --yes', 'skip the confirmation prompt')
     .action(
       withClient(async (client, opts, appId) => {
@@ -150,14 +137,13 @@ export function registerTestingCommands(program: Command): void {
   test
     .command('groups <appId>')
     .description('List test groups')
-    .option('-d, --data <json>', 'query params as JSON')
+    .option('-d, --data <json>', dataHelp('query params'))
     .action(
       withClient(async (client, opts, appId) => {
         const res = await client.testing.listGroups(appId, parseData(opts.data) as Record<string, string>);
         output(res, () => {
           const list = (res.groupList ?? res.list ?? []) as Array<Record<string, unknown>>;
-          if (Array.isArray(list) && list.length) printTable(list);
-          else printKeyValue(res as Record<string, unknown>);
+          printTable(list);
         });
       }),
     );
@@ -165,7 +151,7 @@ export function registerTestingCommands(program: Command): void {
   test
     .command('create-group <appId>')
     .description('Create a test group (body from --data)')
-    .requiredOption('-d, --data <json>', 'group payload as JSON')
+    .requiredOption('-d, --data <json>', dataHelp('group payload'))
     .action(
       withClient(async (client, opts, appId) => {
         const res = await client.testing.createGroup(appId, parseData(opts.data));
@@ -176,7 +162,7 @@ export function registerTestingCommands(program: Command): void {
   test
     .command('invite <appId>')
     .description('Generate an invitation code (body from --data)')
-    .requiredOption('-d, --data <json>', 'invitation payload as JSON')
+    .requiredOption('-d, --data <json>', dataHelp('invitation payload'))
     .action(
       withClient(async (client, opts, appId) => {
         const res = await client.testing.generateInvitationCode(appId, parseData(opts.data));

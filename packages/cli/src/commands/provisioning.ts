@@ -1,5 +1,5 @@
 import type { Command } from 'commander';
-import { withClient, parseData, parseIntFlag } from '../run';
+import { withClient, parseData, parseIntFlag, dataHelp } from '../run';
 import { output, printKeyValue, printTable, success } from '../output';
 
 export function registerProvisioningCommands(program: Command): void {
@@ -23,8 +23,7 @@ export function registerProvisioningCommands(program: Command): void {
         });
         output(res, () => {
           const list = (res.list ?? res.deviceList ?? []) as Array<Record<string, unknown>>;
-          if (Array.isArray(list) && list.length) printTable(list);
-          else printKeyValue(res as Record<string, unknown>);
+          printTable(list);
         });
       }),
     );
@@ -32,7 +31,7 @@ export function registerProvisioningCommands(program: Command): void {
   device
     .command('add')
     .description('Batch add devices (body from --data)')
-    .requiredOption('-d, --data <json>', 'devices payload as JSON (inline, @file, or -)')
+    .requiredOption('-d, --data <json>', dataHelp('devices payload'))
     .action(
       withClient(async (client, opts) => {
         const res = await client.provisioning.addDevices(parseData(opts.data));
@@ -46,7 +45,7 @@ export function registerProvisioningCommands(program: Command): void {
   cert
     .command('list')
     .description('Query certificates (optional --data filter)')
-    .option('-d, --data <json>', 'filter payload as JSON')
+    .option('-d, --data <json>', dataHelp('filter payload'))
     .action(
       withClient(async (client, opts) => {
         const res = await client.provisioning.listCerts(parseData(opts.data));
@@ -57,7 +56,7 @@ export function registerProvisioningCommands(program: Command): void {
   cert
     .command('apply')
     .description('Apply for a signing certificate (body from --data)')
-    .requiredOption('-d, --data <json>', 'certificate request as JSON')
+    .requiredOption('-d, --data <json>', dataHelp('certificate request'))
     .action(
       withClient(async (client, opts) => {
         const res = await client.provisioning.applyCert(parseData(opts.data));
@@ -74,7 +73,7 @@ export function registerProvisioningCommands(program: Command): void {
   profile
     .command('list')
     .description('List provisioning profiles')
-    .option('-d, --data <json>', 'query params as JSON (inline, @file, or -)')
+    .option('-d, --data <json>', dataHelp('query params'))
     .action(
       withClient(async (client, opts) => {
         const query = parseData(opts.data) as Record<string, string>;
@@ -86,7 +85,7 @@ export function registerProvisioningCommands(program: Command): void {
   profile
     .command('apply')
     .description('Apply for a provisioning profile (body from --data)')
-    .requiredOption('-d, --data <json>', 'profile request as JSON')
+    .requiredOption('-d, --data <json>', dataHelp('profile request'))
     .action(
       withClient(async (client, opts) => {
         const res = await client.provisioning.applyProfile(parseData(opts.data));

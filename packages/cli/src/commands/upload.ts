@@ -17,8 +17,8 @@ export function registerUploadCommands(program: Command): void {
           chineseMainlandFlag: opts.cnMainland as 0 | 1 | undefined,
         });
         output({ objectId, url: urlInfo.url }, () => {
-          success('File uploaded.');
           printKeyValue({ objectId, url: urlInfo.url });
+          success('File uploaded.');
         });
       }),
     );

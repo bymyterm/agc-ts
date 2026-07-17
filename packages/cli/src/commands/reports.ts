@@ -1,5 +1,5 @@
 import type { Command } from 'commander';
-import { withClient, parseData } from '../run';
+import { withClient, parseData, dataHelp } from '../run';
 import { output, printKeyValue } from '../output';
 import type { MetricQuery } from '@byterm/agc-sdk';
 
@@ -22,7 +22,7 @@ export function registerReportsCommands(program: Command): void {
       .requiredOption('--end <time>', 'end time (epoch ms or ISO date)')
       .option('--start-version <v>', 'start app version')
       .option('--end-version <v>', 'end app version')
-      .option('-d, --data <json>', 'extra body (filters, etc.) as JSON')
+      .option('-d, --data <json>', dataHelp('extra body (filters, etc.)'))
       .action(
         withClient(async (client, opts, appId) => {
           const query: MetricQuery = {
@@ -46,7 +46,7 @@ export function registerReportsCommands(program: Command): void {
   report
     .command('analytics')
     .description('Get analytics report metric data (body from --data)')
-    .requiredOption('-d, --data <json>', 'report request as JSON')
+    .requiredOption('-d, --data <json>', dataHelp('report request'))
     .action(
       withClient(async (client, opts) => {
         const res = await client.reports.getAnalyticsReport(parseData(opts.data));
@@ -57,7 +57,7 @@ export function registerReportsCommands(program: Command): void {
   report
     .command('export <kind>')
     .description('Get an analytics export file URL: user | download | install-failed | distribute | voc')
-    .requiredOption('-d, --data <json>', 'query params as JSON (appId, time range, etc.)')
+    .requiredOption('-d, --data <json>', dataHelp('query params (appId, time range, etc.)'))
     .action(
       withClient(async (client, opts, kind) => {
         const query = parseData(opts.data) as Record<string, string | number>;
