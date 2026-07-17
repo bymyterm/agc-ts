@@ -5,6 +5,14 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [0.1.2] - 2026-07-17
+
+### Fixed
+
+- Docs only: removed real app identifiers from the CLI README examples. The
+  short-lived 0.1.0/0.1.1 releases were unpublished; code is identical to
+  0.1.1.
+
 ## [0.1.1] - 2026-07-17
 
 ### Added
