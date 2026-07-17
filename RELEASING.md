@@ -52,7 +52,7 @@ Both are published as **public, scoped** npm packages under the `byterm` org.
 
    ```bash
    git commit -am "Release v0.2.0"
-   git tag v0.2.0
+   git tag -a v0.2.0 -m "Release v0.2.0"   # annotated — lightweight tags are NOT pushed by --follow-tags
    git push --follow-tags
    ```
 
