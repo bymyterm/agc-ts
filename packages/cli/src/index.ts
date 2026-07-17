@@ -1,5 +1,8 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Command } from 'commander';
+import { parseIntFlag } from './run';
 import { registerAuthCommands } from './commands/auth';
 import { registerReleaseCommands } from './commands/release';
 import { registerPublishingCommands } from './commands/publishing';
@@ -9,18 +12,22 @@ import { registerReportsCommands } from './commands/reports';
 import { registerUploadCommands } from './commands/upload';
 import { registerDomainCommands } from './commands/domain';
 
+const { version } = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as {
+  version: string;
+};
+
 const program = new Command();
 
 program
   .name('agc')
   .description('AppGallery Connect API command-line interface (Service Account auth)')
-  .version('0.1.0')
+  .version(version)
   .option('-c, --credentials <path>', 'path to the Service Account *.private.json file')
-  .option('-s, --site <site>', 'region site: CN | DE | SG | RU (or an explicit base URL)', 'CN')
+  .option('-s, --site <site>', 'region site: CN | DE | SG | RU (or an explicit base URL; default: CN)')
   .option('--json', 'output raw JSON instead of formatted tables')
   .option('--no-mask', 'do not redact sensitive values (PII, secrets, signed URLs)')
   .option('-v, --verbose', 'log each HTTP request to stderr')
-  .option('--timeout <seconds>', 'request timeout in seconds')
+  .option('--timeout <seconds>', 'request timeout in seconds', parseIntFlag(1))
   .showHelpAfterError();
 
 registerAuthCommands(program);

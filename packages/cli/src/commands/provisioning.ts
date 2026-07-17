@@ -1,5 +1,5 @@
 import type { Command } from 'commander';
-import { withClient, parseData } from '../run';
+import { withClient, parseData, parseIntFlag } from '../run';
 import { output, printKeyValue, printTable, success } from '../output';
 
 export function registerProvisioningCommands(program: Command): void {
@@ -10,9 +10,9 @@ export function registerProvisioningCommands(program: Command): void {
     .command('list')
     .description('List registered test devices')
     .option('-n, --name <name>', 'filter by device name (fuzzy)')
-    .option('--from <n>', 'start page (>=1)')
-    .option('--max <n>', 'page size [1,100]')
-    .option('--order <n>', 'sort (1=createTime desc, 2=name asc)')
+    .option('--from <n>', 'start page (>=1)', parseIntFlag(1))
+    .option('--max <n>', 'page size [1,100]', parseIntFlag(1, 100))
+    .option('--order <n>', 'sort (1=createTime desc, 2=name asc)', parseIntFlag())
     .action(
       withClient(async (client, opts) => {
         const res = await client.provisioning.listDevices({
@@ -61,7 +61,10 @@ export function registerProvisioningCommands(program: Command): void {
     .action(
       withClient(async (client, opts) => {
         const res = await client.provisioning.applyCert(parseData(opts.data));
-        output(res, () => success('Certificate requested.'));
+        output(res, () => {
+          success('Certificate requested.');
+          if (Object.keys(res as object).length) printKeyValue(res as Record<string, unknown>);
+        });
       }),
     );
 
@@ -71,7 +74,7 @@ export function registerProvisioningCommands(program: Command): void {
   profile
     .command('list')
     .description('List provisioning profiles')
-    .option('-d, --data <json>', 'query params as key=value pairs (JSON)')
+    .option('-d, --data <json>', 'query params as JSON (inline, @file, or -)')
     .action(
       withClient(async (client, opts) => {
         const query = parseData(opts.data) as Record<string, string>;
@@ -87,7 +90,10 @@ export function registerProvisioningCommands(program: Command): void {
     .action(
       withClient(async (client, opts) => {
         const res = await client.provisioning.applyProfile(parseData(opts.data));
-        output(res, () => success('Profile requested.'));
+        output(res, () => {
+          success('Profile requested.');
+          if (Object.keys(res as object).length) printKeyValue(res as Record<string, unknown>);
+        });
       }),
     );
 
@@ -98,8 +104,8 @@ export function registerProvisioningCommands(program: Command): void {
     .requiredOption('--project-id <id>', 'project id')
     .requiredOption('--name <appName>', 'app name')
     .option('--package-name <name>', 'package name (required for HarmonyOS apps)')
-    .option('--parent-type <n>', 'category (2=game, 13=app)')
-    .option('--installation-free <n>', 'type (0=HarmonyOS app, 1=atomic service)')
+    .option('--parent-type <n>', 'category (2=game, 13=app)', parseIntFlag())
+    .option('--installation-free <n>', 'type (0=HarmonyOS app, 1=atomic service)', parseIntFlag(0, 1))
     .action(
       withClient(async (client, opts) => {
         const res = await client.provisioning.createAppId({

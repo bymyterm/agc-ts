@@ -1,5 +1,7 @@
+import { basename } from 'node:path';
 import type { Command } from 'commander';
-import { withClient, parseData } from '../run';
+import { withClient, parseData, parseIntFlag } from '../run';
+import { confirmAction } from '../confirm';
 import { createClient, type GlobalOptions } from '../config';
 import { output, printKeyValue, printTable, progress, success, setJsonMode, handleError } from '../output';
 import { setMasking } from '../mask';
@@ -46,12 +48,12 @@ export function registerTestingCommands(program: Command): void {
   test
     .command('create <appId> <file>')
     .description('Workflow: create a test version, upload + attach the package, and (with --submit) submit it')
-    .option('--release-type <n>', 'release type (default 6 = HarmonyOS test)', '6')
-    .option('--test-type <n>', 'test type (e.g. 3)')
+    .option('--release-type <n>', 'release type (default 6 = HarmonyOS test)', parseIntFlag(), 6)
+    .option('--test-type <n>', 'test type (e.g. 3)', parseIntFlag())
     .option('--desc <text>', 'version description')
-    .option('--distribute-mode <n>', 'package distribution mode', '1')
+    .option('--distribute-mode <n>', 'package distribution mode', parseIntFlag(), 1)
     .option('--name <fileName>', 'override the uploaded file name')
-    .option('--cn-mainland <n>', 'chineseMainlandFlag (0=no, 1=yes)')
+    .option('--cn-mainland <n>', 'chineseMainlandFlag (0=no, 1=yes)', parseIntFlag(0, 1))
     .option('--submit', 'submit the test version for review (otherwise stop after attaching)')
     .action(
       withClient(async (client, opts, appId, file) => {
@@ -59,11 +61,11 @@ export function registerTestingCommands(program: Command): void {
           appId,
           file,
           fileName: opts.name,
-          cnMainland: opts.cnMainland ? (Number(opts.cnMainland) as 0 | 1) : undefined,
-          releaseType: Number(opts.releaseType),
-          testType: opts.testType ? Number(opts.testType) : undefined,
+          cnMainland: opts.cnMainland as 0 | 1 | undefined,
+          releaseType: opts.releaseType,
+          testType: opts.testType,
           desc: opts.desc,
-          distributeMode: Number(opts.distributeMode),
+          distributeMode: opts.distributeMode,
           submit: !!opts.submit,
         };
         const summary = await runTest(client, cfg, progress);
@@ -96,9 +98,9 @@ export function registerTestingCommands(program: Command): void {
   test
     .command('add-package <appId> <file>')
     .description('Upload a package and attach it to the app’s draft test version')
-    .option('--distribute-mode <n>', 'package distribution mode', '1')
+    .option('--distribute-mode <n>', 'package distribution mode', parseIntFlag(), 1)
     .option('--name <fileName>', 'override the uploaded file name')
-    .option('--cn-mainland <n>', 'chineseMainlandFlag (0=no, 1=yes)')
+    .option('--cn-mainland <n>', 'chineseMainlandFlag (0=no, 1=yes)', parseIntFlag(0, 1))
     .action(
       withClient(async (client, opts, appId, file) => {
         progress(`Uploading ${file}…`);
@@ -106,11 +108,11 @@ export function registerTestingCommands(program: Command): void {
           appId,
           filePath: file,
           fileName: opts.name,
-          chineseMainlandFlag: opts.cnMainland ? Number(opts.cnMainland) : undefined,
+          chineseMainlandFlag: opts.cnMainland as 0 | 1 | undefined,
         });
         const res = await client.testing.addPackage(appId, {
-          distributeMode: Number(opts.distributeMode),
-          file: { fileName: opts.name ?? file.split('/').pop()!, objectId },
+          distributeMode: opts.distributeMode,
+          file: { fileName: opts.name ?? basename(file), objectId },
         });
         output({ objectId, ...res }, () => {
           printKeyValue({ objectId });
@@ -122,8 +124,10 @@ export function registerTestingCommands(program: Command): void {
   test
     .command('submit <appId> <versionId>')
     .description('Submit a test version for review')
+    .option('-y, --yes', 'skip the confirmation prompt')
     .action(
-      withClient(async (client, _opts, appId, versionId) => {
+      withClient(async (client, opts, appId, versionId) => {
+        await confirmAction(`Submit test version ${versionId} of app ${appId} for review?`, opts.yes);
         const res = await client.testing.submitVersion(appId, versionId);
         output(res, () => success(`Submitted test version ${versionId}.`));
       }),
@@ -133,8 +137,10 @@ export function registerTestingCommands(program: Command): void {
     .command('stop <appId>')
     .description('Stop a test version (body from --data)')
     .requiredOption('-d, --data <json>', 'version payload as JSON')
+    .option('-y, --yes', 'skip the confirmation prompt')
     .action(
       withClient(async (client, opts, appId) => {
+        await confirmAction(`Stop a test version of app ${appId}?`, opts.yes);
         const res = await client.testing.stopVersion(appId, parseData(opts.data));
         output(res, () => success('Test version stopped.'));
       }),
@@ -174,7 +180,10 @@ export function registerTestingCommands(program: Command): void {
     .action(
       withClient(async (client, opts, appId) => {
         const res = await client.testing.generateInvitationCode(appId, parseData(opts.data));
-        output(res, () => success('Invitation code generated.'));
+        output(res, () => {
+          success('Invitation code generated.');
+          if (Object.keys(res as object).length) printKeyValue(res as Record<string, unknown>);
+        });
       }),
     );
 }

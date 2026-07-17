@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { InvalidArgumentError } from 'commander';
 import type { AgcClient } from '@byterm/agc-sdk';
 import { createClient } from './config';
 import { handleError, setJsonMode } from './output';
@@ -50,4 +51,19 @@ export function parseData(value?: string): Record<string, unknown> {
   } catch (err) {
     throw new Error(`Invalid --data JSON: ${(err as Error).message}`);
   }
+}
+
+/**
+ * Commander argParser factory for integer flags. Rejects non-numeric input
+ * with a usage error instead of silently sending NaN to the API; optional
+ * min/max bounds are enforced the same way.
+ */
+export function parseIntFlag(min?: number, max?: number) {
+  return (value: string): number => {
+    const n = Number(value);
+    if (!Number.isInteger(n)) throw new InvalidArgumentError(`must be an integer (got "${value}")`);
+    if (min !== undefined && n < min) throw new InvalidArgumentError(`must be >= ${min} (got ${n})`);
+    if (max !== undefined && n > max) throw new InvalidArgumentError(`must be <= ${max} (got ${n})`);
+    return n;
+  };
 }

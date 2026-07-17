@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Command } from 'commander';
-import { withClient, parseData } from '../run';
+import { withClient, parseData, parseIntFlag } from '../run';
+import { confirmAction } from '../confirm';
 import { output, printKeyValue, printTable, success, note } from '../output';
 
 // AGC publishing state codes → human labels (observed values; the raw code is always shown alongside,
@@ -39,7 +40,7 @@ export function registerPublishingCommands(program: Command): void {
     .command('info <appId>')
     .description('Query app information')
     .option('-l, --lang <lang>', 'language, e.g. zh-CN')
-    .option('--release-type <n>', 'release type (1=full network, 6=Harmony test)')
+    .option('--release-type <n>', 'release type (1=full network, 6=Harmony test)', parseIntFlag())
     .option('--version-id <id>', 'version id (required when release-type=6)')
     .action(
       withClient(async (client, opts, appId) => {
@@ -148,8 +149,10 @@ export function registerPublishingCommands(program: Command): void {
     .description('Submit the app for review / publishing')
     .option('--release-time <time>', 'scheduled release time (UTC, yyyy-MM-ddTHH:mm:ssZZ)')
     .option('-d, --data <json>', 'extra body fields as JSON (inline, @file, or - for stdin)')
+    .option('-y, --yes', 'skip the confirmation prompt')
     .action(
       withClient(async (client, opts, appId) => {
+        await confirmAction(`Submit app ${appId} for review?`, opts.yes);
         const res = await client.publishing.submitPublish({
           appId,
           releaseTime: opts.releaseTime,
@@ -162,8 +165,10 @@ export function registerPublishingCommands(program: Command): void {
   app
     .command('cancel-review <appId> <versionId>')
     .description('Withdraw a version from review')
+    .option('-y, --yes', 'skip the confirmation prompt')
     .action(
-      withClient(async (client, _opts, appId, versionId) => {
+      withClient(async (client, opts, appId, versionId) => {
+        await confirmAction(`Withdraw version ${versionId} of app ${appId} from review?`, opts.yes);
         const res = await client.publishing.cancelReview({ appId, versionId });
         output(res, () => success(`Cancelled review for version ${versionId}.`));
       }),
@@ -173,9 +178,11 @@ export function registerPublishingCommands(program: Command): void {
     .command('off-shelf <appId>')
     .description('Take a published app off the shelf')
     .option('-r, --reason <reason>', 'reason description')
-    .option('--release-type <n>', 'off-shelf type (1=full network)')
+    .option('--release-type <n>', 'off-shelf type (1=full network)', parseIntFlag())
+    .option('-y, --yes', 'skip the confirmation prompt')
     .action(
       withClient(async (client, opts, appId) => {
+        await confirmAction(`Take app ${appId} OFF the shelf? This removes the live listing.`, opts.yes);
         const res = await client.publishing.offShelf({
           appId,
           reason: opts.reason,
@@ -211,7 +218,7 @@ export function registerPublishingCommands(program: Command): void {
     .command('update-language <appId>')
     .description('Update localized app info / update notes for one language')
     .option('-l, --lang <lang>', 'language, e.g. zh-CN (required unless in --data)')
-    .option('--notes <text>', 'update notes → newFeatures (or --notes-file / @-)')
+    .option('--notes <text>', 'update notes (newFeatures)')
     .option('--notes-file <path>', 'read update notes from a file')
     .option('--name <appName>', 'localized app name')
     .option('--desc <text>', 'app description')

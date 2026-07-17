@@ -303,9 +303,9 @@ Manage app info, versions, packages and the release lifecycle.
 | `app versions` | `-a, --app-id <id>`, `-p, --package-name <name>`, `-s, --state <state>` | List versions across all types (`appId` and/or `packageName`) |
 | `app package-info <appId> <packageId>` | | Query package information |
 | `app compile-status <appId> <pkgIds>` | | Poll compile status for package id(s) (comma-separated) |
-| `app submit <appId>` | `--release-time <t>`, `-d, --data <json>` | Submit the app for review / publishing |
-| `app cancel-review <appId> <versionId>` | | Withdraw a version from review |
-| `app off-shelf <appId>` | `-r, --reason <r>`, `--release-type <n>` | Take a published app off the shelf |
+| `app submit <appId>` | `--release-time <t>`, `-d, --data <json>`, `-y, --yes` | Submit the app for review / publishing |
+| `app cancel-review <appId> <versionId>` | `-y, --yes` | Withdraw a version from review |
+| `app off-shelf <appId>` | `-r, --reason <r>`, `--release-type <n>`, `-y, --yes` | Take a published app off the shelf |
 | `app update-info <appId>` | `-d, --data <json>` (required) | Update basic app info |
 | `app update-package <appId>` | `-d, --data <json>` (required) | Bind an uploaded package file to the app version |
 | `app update-language <appId>` | `-l, --lang`, `--notes`, `--notes-file`, `--name`, `--desc`, `--brief`, `-d, --data` | Update localized info / **update notes** (`newFeatures`) for one language |
@@ -383,8 +383,8 @@ workflow above; the commands here are the individual steps.
 | `test create <appId> <file>` | (workflow — see above) | Create version + upload + attach [+ submit] |
 | `test new-version <appId>` | `-d, --data <json>` (required) | Create a test version (returns `versionId`) |
 | `test add-package <appId> <file>` | `--distribute-mode <n>`, `--name`, `--cn-mainland` | Upload a package and attach it to the draft version |
-| `test submit <appId> <versionId>` | | Submit a test version for review |
-| `test stop <appId>` | `-d, --data <json>` (required) | Stop a test version |
+| `test submit <appId> <versionId>` | `-y, --yes` | Submit a test version for review |
+| `test stop <appId>` | `-d, --data <json>` (required), `-y, --yes` | Stop a test version |
 | `test groups <appId>` | `-d, --data <json>` | List test groups |
 | `test create-group <appId>` | `-d, --data <json>` (required) | Create a test group |
 | `test invite <appId>` | `-d, --data <json>` (required) | Generate an invitation code |
@@ -393,7 +393,7 @@ workflow above; the commands here are the individual steps.
 # Manual, step by step:
 vid=$(agc test new-version 6917… -d '{"releaseType":6,"testType":3,"testDesc":"beta"}' --json | jq -r .versionId)
 agc test add-package 6917… ./app.app --distribute-mode 1
-agc test submit 6917… "$vid"
+agc test submit 6917… "$vid" --yes
 
 # …or all at once with the workflow:
 agc test create 6917… ./app.app --desc beta --submit
@@ -464,6 +464,9 @@ Notes for agents:
   non-zero `ret.code` as an error, but downstream data lives alongside `ret`.
 - Use `--verbose` to trace the exact HTTP requests on stderr (does not pollute
   the JSON on stdout).
+- Destructive commands (`app submit`, `app cancel-review`, `app off-shelf`,
+  `test submit`, `test stop`) ask for confirmation on a TTY; in `--json` or
+  other non-interactive use they refuse unless you pass `-y, --yes`.
 - Output is masked by default. Identifiers used for scripting (`appId`,
   `versionId`, `packageId`, `projectId`, states, timestamps) are **not** masked,
   so most pipelines work unchanged. Add `--no-mask` only when you specifically

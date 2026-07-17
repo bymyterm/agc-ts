@@ -8,7 +8,7 @@ export interface GlobalOptions {
   site?: string;
   json?: boolean;
   verbose?: boolean;
-  timeout?: string;
+  timeout?: number;
 }
 
 /** Candidate credential locations, in priority order. */
@@ -39,7 +39,7 @@ export function resolveCredentialsPath(explicit?: string): string {
 export function createClient(opts: GlobalOptions): AgcClient {
   const path = resolveCredentialsPath(opts.credentials);
   const credentials = loadCredentialsFromFile(path);
-  const timeoutMs = opts.timeout ? Number(opts.timeout) * 1000 : undefined;
+  const timeoutMs = opts.timeout ? opts.timeout * 1000 : undefined;
   return new AgcClient({
     credentials,
     site: (opts.site as AgcSite | undefined) ?? 'CN',
