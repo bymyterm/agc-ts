@@ -13,6 +13,8 @@ export type {
   TestConfig,
   ReleaseMaterials,
   ReleaseNotes,
+  ReleaseLanguageInfo,
+  ReleaseReviewInfo,
   CompileWaitConfig,
   LangDeviceFiles,
 } from './config-schema';

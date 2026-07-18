@@ -5,6 +5,23 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [Unreleased]
+
+### Added
+
+- Release config `languages` block: per-language listing fields (`appName`,
+  `appDesc`, `briefInfo`, `newFeatures`) updated via `app-language-info` during
+  `release run`. Merged with `notes`; for the same language, `languages` wins.
+- Release config `review` block: review-support info (`remark`,
+  `testUserName`, `testUserPassword`) applied via `app-info` before the compile
+  wait, so the review team sees the test guide / demo account.
+
+### Changed
+
+- `ReleaseSummary.notesLangs` renamed to `languages` (now covers all
+  language-info updates, not just notes), and a `reviewUpdated` flag was added
+  (lib API).
+
 ## [0.1.2] - 2026-07-17
 
 ### Fixed

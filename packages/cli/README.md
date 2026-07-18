@@ -209,7 +209,11 @@ import { defineRelease } from '@byterm/agc-cli';
 export default defineRelease({
   packageName: 'com.example.app',
   file: './build/entry.app',
-  notes: { 'zh-CN': '修复若干问题', 'en-US': 'Bug fixes' },
+  languages: {
+    'zh-CN': { newFeatures: '修复若干问题' },
+    'en-US': { newFeatures: 'Bug fixes', appDesc: '…' }, // appName/briefInfo also supported
+  },
+  review: { remark: 'Test guide for the review team…' }, // + testUserName/testUserPassword
   materials: { screenshots: { 'zh-CN': { 4: ['./store/1.png', './store/2.png'] } } },
   submit: false,
 });
@@ -224,8 +228,9 @@ for the full schema.
 
 #### `release create <appId> <file>` — production release
 
-Runs: **upload** the package → **bind** it to the app → **wait** for AGC to
-compile/parse it → (with `--submit`) **submit for review**.
+Runs: **upload** the package → **bind** it to the app → (config) **update
+language/review/material info** → **wait** for AGC to compile/parse it →
+(with `--submit`) **submit for review**.
 
 | Option | Description |
 | --- | --- |
@@ -393,12 +398,12 @@ workflow above; the commands here are the individual steps.
 
 ```bash
 # Manual, step by step:
-vid=$(agc test new-version 6917… -d '{"releaseType":6,"testType":3,"testDesc":"beta"}' --json | jq -r .versionId)
-agc test add-package 6917… ./app.app --distribute-mode 1
-agc test submit 6917… "$vid" --yes
+vid=$(agc test new-version 1234567890 -d '{"releaseType":6,"testType":3,"testDesc":"beta"}' --json | jq -r .versionId)
+agc test add-package 1234567890 ./app.app --distribute-mode 1
+agc test submit 1234567890 "$vid" --yes
 
 # …or all at once with the workflow:
-agc test create 6917… ./app.app --desc beta --submit
+agc test create 1234567890 ./app.app --desc beta --submit
 ```
 
 ### `report` (Reports)

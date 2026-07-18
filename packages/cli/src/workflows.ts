@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
 import type { AgcClient } from '@byterm/agc-sdk';
 import { PackageCompileState } from '@byterm/agc-sdk';
-import type { ReleaseConfig, TestConfig, LangDeviceFiles } from './config-schema';
+import type { ReleaseConfig, ReleaseLanguageInfo, ReleaseReviewInfo, TestConfig, LangDeviceFiles } from './config-schema';
 
 /** Progress sink — the CLI wires this to `progress()`. */
 export type Log = (message: string) => void;
@@ -11,7 +11,10 @@ export interface ReleaseSummary {
   objectId: string;
   packageId?: string;
   compileState?: string;
-  notesLangs?: string[];
+  /** Languages that received a language-info update (listing text and/or notes). */
+  languages?: string[];
+  /** Whether review-support info (remark / demo account) was updated. */
+  reviewUpdated?: boolean;
   materials?: { icons: number; screenshots: number };
   releaseTime?: string;
   submitted: boolean;
@@ -68,6 +71,35 @@ async function resolveNotes(
   return cfg.notes;
 }
 
+/**
+ * Merge `notes` (a `newFeatures` shorthand) and `languages` into one
+ * per-language `app-language-info` update map. For the same language,
+ * `languages` fields win over `notes`.
+ */
+async function resolveLanguageUpdates(
+  client: AgcClient,
+  appId: string,
+  cfg: ReleaseConfig,
+): Promise<Record<string, ReleaseLanguageInfo>> {
+  const updates: Record<string, ReleaseLanguageInfo> = {};
+  for (const [lang, newFeatures] of Object.entries(await resolveNotes(client, appId, cfg))) {
+    updates[lang] = { newFeatures };
+  }
+  for (const [lang, info] of Object.entries(cfg.languages ?? {})) {
+    updates[lang] = { ...updates[lang], ...info };
+  }
+  return updates;
+}
+
+/** Map the config's `review` block onto AGC `app-info` field names. */
+function buildReviewBody(review: ReleaseReviewInfo): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (review.remark !== undefined) body.appRemark = review.remark;
+  if (review.testUserName !== undefined) body.testUserName = review.testUserName;
+  if (review.testUserPassword !== undefined) body.testUserPassword = review.testUserPassword;
+  return body;
+}
+
 /** Upload every material file and build an app-file-info list (appIconList/screenShotList). */
 async function buildMaterialList(
   client: AgcClient,
@@ -114,12 +146,23 @@ export async function runRelease(client: AgcClient, cfg: ReleaseConfig, log: Log
   const bound = await client.publishing.updatePackageInfo(appId, { fileName, objectId });
   const packageId = bound.packageId;
 
-  // Update notes
-  const notes = await resolveNotes(client, appId, cfg);
-  const notesLangs = Object.keys(notes);
-  for (const lang of notesLangs) {
-    log(`Setting update notes for ${lang}…`);
-    await client.publishing.updateLanguageInfo(appId, { lang, newFeatures: notes[lang] });
+  // Language info (listing text + update notes)
+  const langUpdates = await resolveLanguageUpdates(client, appId, cfg);
+  const langs = Object.keys(langUpdates);
+  for (const lang of langs) {
+    log(`Updating ${lang} language info…`);
+    await client.publishing.updateLanguageInfo(appId, { lang, ...langUpdates[lang] });
+  }
+
+  // Review-support info
+  let reviewUpdated = false;
+  if (cfg.review) {
+    const body = buildReviewBody(cfg.review);
+    if (Object.keys(body).length) {
+      log('Updating review-support info…');
+      await client.publishing.updateAppInfo(appId, body);
+      reviewUpdated = true;
+    }
   }
 
   // Materials (icon / screenshots)
@@ -181,7 +224,8 @@ export async function runRelease(client: AgcClient, cfg: ReleaseConfig, log: Log
     objectId,
     packageId,
     compileState,
-    notesLangs: notesLangs.length ? notesLangs : undefined,
+    languages: langs.length ? langs : undefined,
+    reviewUpdated: reviewUpdated || undefined,
     materials,
     releaseTime: cfg.releaseTime,
     submitted,

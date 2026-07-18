@@ -63,9 +63,13 @@ import { defineRelease } from '@byterm/agc-cli';
 export default defineRelease({
   packageName: 'com.example.app',        // or appId
   file: './build/entry.app',
-  notes: {
-    'zh-CN': '修复若干已知问题，提升稳定性。',
-    'en-US': 'Bug fixes and stability improvements.',
+  languages: {                            // listing text + update notes per language
+    'zh-CN': { newFeatures: '修复若干已知问题，提升稳定性。' },
+    'en-US': { newFeatures: 'Bug fixes and stability improvements.', appDesc: '…' },
+  },
+  review: {                               // test guide / demo account for the review team
+    remark: 'Test guide: open Settings, tap Version 3 times, …',
+    // testUserName / testUserPassword — if the app requires a login
   },
   materials: {
     icon: { 'zh-CN': { 4: './store/icon.png' } },
@@ -120,6 +124,15 @@ Details:
   uploaded and bound via `app-file-info`, keyed by language → numeric
   `deviceType` (e.g. `4` = phone). `screenshots` values may be a single path or
   an ordered array.
+- **Languages & notes.** `languages` updates per-language listing fields
+  (`appName`, `appDesc`, `briefInfo`, `newFeatures`) via `app-language-info`
+  before the compile wait. `notes` remains as a `newFeatures`-only shorthand (a
+  plain string uses `notesLang`, else the app's default language); when both
+  target the same language, the `languages` fields win.
+- **Review info.** `review.remark` / `testUserName` / `testUserPassword` are
+  written via `app-info` (AGC `appRemark`, …) so the review team has the test
+  guide and demo account. Applied even with `submit: false`, so a later manual
+  submit is ready to go.
 - **Config = flags.** `release run` and `release create` share one engine, so
   the [steps](#release-workflow) and [safety model](#design-principles) are
   identical; the config file just supplies the same values.
@@ -128,6 +141,8 @@ Details:
 
 `ReleaseConfig`: `appId?` · `packageName?` · `file` · `fileName?` ·
 `cnMainland?` · `notes?` (string or `{ [lang]: string }`) · `notesLang?` ·
+`languages?` (`{ [lang]: { appName?, appDesc?, briefInfo?, newFeatures? } }`) ·
+`review?` (`{ remark?, testUserName?, testUserPassword? }`) ·
 `materials?` (`{ icon?, screenshots? }`) · `releaseTime?` · `submitBody?` ·
 `submit?` · `compile?` (`{ wait?, initialDelay?, pollInterval?, timeout? }`) ·
 `site?`
@@ -149,11 +164,14 @@ agc release create <appId> <file> [--submit]
 | --- | --- | --- |
 | 1 | Upload the package file, computing its SHA-256 | `GET publish/v2/upload-url/for-obs` + PUT to the returned URL |
 | 2 | Bind the uploaded file to the app → `packageId` | `PUT publish/v3/app-package-info?appId=` |
-| 3 | Wait until the package finishes compiling/parsing | poll `GET publish/v3/package/compile/status` |
-| 4 | *(with `--submit`)* Submit the app for review | `POST publish/v3/app-submit?appId=` |
+| 3 | *(if `languages`/`notes`)* Update per-language listing text / update notes | `PUT publish/v3/app-language-info?appId=` |
+| 4 | *(if `review`)* Set review-support info (`appRemark`, demo account) | `PUT publish/v3/app-info?appId=` |
+| 5 | *(if `materials`)* Upload + bind icons/screenshots | `GET publish/v2/upload-url/for-obs` + `PUT publish/v3/app-file-info?appId=` |
+| 6 | Wait until the package finishes compiling/parsing | poll `GET publish/v3/package/compile/status` |
+| 7 | *(with `--submit`)* Submit the app for review | `POST publish/v3/app-submit?appId=` |
 
 AGC parses uploaded packages asynchronously and advises waiting ~2 minutes
-before submitting. Step 3 polls the package's `successStatus` until it is
+before submitting. Step 6 polls the package's `successStatus` until it is
 **ready**:
 
 | `successStatus` | Meaning | Workflow behavior |
@@ -201,13 +219,13 @@ Human mode streams progress to stderr and prints a summary table on stdout:
 → Uploading ./entry.app…
 → Binding package (objectId CN/2026…/entry.app)…
 → Waiting for package to compile…
-→   …15s: 1573…=parsing
-→   …30s: 1573…=ready
+→   …15s: 5678…=parsing
+→   …30s: 5678…=ready
 → Submitting for review…
 ┌──────────────┬───────────────────────────┐
 │ appId        │ 1234567890       │
 │ objectId     │ CN/2026…/entry.app        │
-│ packageId    │ 1573…                     │
+│ packageId    │ 5678…                     │
 │ compileState │ ready                     │
 │ submitted    │ true                      │
 └──────────────┴───────────────────────────┘
@@ -220,7 +238,7 @@ With `--json`, stdout is just:
 {
   "appId": "1234567890",
   "objectId": "CN/2026…/entry.app",
-  "packageId": "1573…",
+  "packageId": "5678…",
   "compileState": "ready",
   "releaseTime": null,
   "submitted": true
@@ -230,11 +248,11 @@ With `--json`, stdout is just:
 ### Equivalent manual steps
 
 ```bash
-oid=$(agc upload 6917… ./entry.app --json | jq -r .objectId)
-pkg=$(agc app update-package 6917… -d "{\"fileName\":\"entry.app\",\"objectId\":\"$oid\"}" --json | jq -r .packageId)
+oid=$(agc upload 1234567890 ./entry.app --json | jq -r .objectId)
+pkg=$(agc app update-package 1234567890 -d "{\"fileName\":\"entry.app\",\"objectId\":\"$oid\"}" --json | jq -r .packageId)
 # wait ~2 min, then poll until successStatus = 0
-agc app compile-status 6917… "$pkg"
-agc app submit 6917… --release-time 2026-08-01T00:00:00+0800
+agc app compile-status 1234567890 "$pkg"
+agc app submit 1234567890 --release-time 2026-08-01T00:00:00+0800
 ```
 
 ---
@@ -299,9 +317,9 @@ agc test create 1234567890 ./entry.app --desc "beta build" \
 ### Equivalent manual steps
 
 ```bash
-vid=$(agc test new-version 6917… -d '{"releaseType":6,"testType":3,"testDesc":"beta"}' --json | jq -r .versionId)
-agc test add-package 6917… ./entry.app --distribute-mode 1
-agc test submit 6917… "$vid"
+vid=$(agc test new-version 1234567890 -d '{"releaseType":6,"testType":3,"testDesc":"beta"}' --json | jq -r .versionId)
+agc test add-package 1234567890 ./entry.app --distribute-mode 1
+agc test submit 1234567890 "$vid"
 ```
 
 ---

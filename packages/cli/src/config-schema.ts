@@ -40,6 +40,35 @@ export interface ReleaseMaterials {
 /** Update notes: a single string (see `notesLang`) or per-language strings. */
 export type ReleaseNotes = string | Record<string, string>;
 
+/**
+ * Localized listing fields for one language, updated via `app-language-info`
+ * before the compile wait. Field names match the AGC API.
+ */
+export interface ReleaseLanguageInfo {
+  /** Localized app name (`appName`). */
+  appName?: string;
+  /** Full store description (`appDesc`). */
+  appDesc?: string;
+  /** Short tagline (`briefInfo`). */
+  briefInfo?: string;
+  /** Update notes for this release (`newFeatures`). Wins over {@link ReleaseConfig.notes} for the same language. */
+  newFeatures?: string;
+}
+
+/**
+ * Review-support info, applied via `app-info` before the compile wait so the
+ * review team sees it. Field names map to the AGC `appRemark` /
+ * `testUserName` / `testUserPassword` fields.
+ */
+export interface ReleaseReviewInfo {
+  /** Notes to reviewers — test guide, special instructions (`appRemark`). */
+  remark?: string;
+  /** Demo account username for reviewers (`testUserName`). */
+  testUserName?: string;
+  /** Demo account password for reviewers (`testUserPassword`). */
+  testUserPassword?: string;
+}
+
 export interface ReleaseConfig {
   /** Target app id. Provide this or {@link ReleaseConfig.packageName}. */
   appId?: string;
@@ -51,10 +80,14 @@ export interface ReleaseConfig {
   fileName?: string;
   /** `chineseMainlandFlag` — required when the developer is registered outside mainland China. */
   cnMainland?: 0 | 1;
-  /** Update notes (`newFeatures`). */
+  /** Update notes (`newFeatures`). Shorthand for `languages.<lang>.newFeatures`; `languages` wins for the same language. */
   notes?: ReleaseNotes;
   /** Language for `notes` when it is a plain string (defaults to the app's default language). */
   notesLang?: string;
+  /** Localized listing info per language, e.g. `{ 'zh-CN': { appDesc, newFeatures } }`. */
+  languages?: Record<string, ReleaseLanguageInfo>;
+  /** Review-support info (remark / demo account) set before the compile wait. */
+  review?: ReleaseReviewInfo;
   /** Icons / screenshots to upload and bind before submit. */
   materials?: ReleaseMaterials;
   /** Scheduled release time, UTC `yyyy-MM-ddTHH:mm:ssZZ`. Omit to release on approval. */
