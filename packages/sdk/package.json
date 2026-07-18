@@ -1,6 +1,6 @@
 {
   "name": "@byterm/agc-sdk",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "AppGallery Connect API SDK for Node.js (Service Account auth)",
   "keywords": [
     "appgallery",
