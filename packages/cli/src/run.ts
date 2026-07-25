@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { InvalidArgumentError, type Command } from 'commander';
 import type { AgcClient } from '@byterm/agc-sdk';
 import { createClient, type GlobalOptions } from './config';
-import { handleError, output, progress, setJsonMode } from './output';
+import { handleError, output, progress, setEnvelope, setJsonMode } from './output';
 import { setMasking } from './mask';
 import { findConfigFile, loadConfigFile } from './load-config';
 
@@ -20,7 +20,8 @@ export function withClient(handler: Handler) {
     const opts = args[args.length - 2] as Record<string, any>;
     const positional = args.slice(0, args.length - 2) as string[];
     const globals = command.optsWithGlobals();
-    setJsonMode(!!globals.json);
+    setJsonMode(!!globals.json || !!globals.envelope);
+    setEnvelope(!!globals.envelope);
     setMasking(globals.mask !== false);
     try {
       const client = createClient(globals);
@@ -93,7 +94,8 @@ export function withConfig<C extends { site?: string }, S>(
 ) {
   return async (opts: Record<string, any>, command: Command): Promise<void> => {
     const globals = command.optsWithGlobals() as GlobalOptions & Record<string, any>;
-    setJsonMode(!!globals.json);
+    setJsonMode(!!globals.json || !!globals.envelope);
+    setEnvelope(!!globals.envelope);
     setMasking(globals.mask !== false);
     try {
       const path = findConfigFile(kind, opts.config);

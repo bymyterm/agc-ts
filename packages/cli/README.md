@@ -75,6 +75,7 @@ These apply to every command and may appear before the subcommand:
 | `-c, --credentials <path>` | Path to the Service Account `*.private.json` file | (see resolution order) |
 | `-s, --site <site>` | Region: `CN` \| `DE` \| `SG` \| `RU`, or an explicit base URL | `CN` |
 | `--json` | Emit JSON instead of formatted tables | off |
+| `--envelope` | Wrap JSON output as `{ ok, data }` / `{ ok, error }` (implies `--json`) | off |
 | `--no-mask` | Do not redact sensitive values (see [Masking](#masking-sensitive-data)) | masking on |
 | `-v, --verbose` | Log each HTTP request to stderr | off |
 | `--timeout <seconds>` | Per-request timeout | `60` |
@@ -121,6 +122,22 @@ carries every field of the response. Both modes **redact sensitive values by
 default** — see [Masking](#masking-sensitive-data) below. Add `--no-mask` for the
 full, unredacted payload.
 
+**Envelope mode (`--envelope`, implies `--json`)** wraps every document in a
+stable `{ ok, … }` shape so an agent can branch on one field regardless of which
+command ran — success payloads differ per command, but `ok` never does:
+
+```
+$ agc app appid com.example.app --envelope
+{ "ok": true, "data": { "ret": { "code": 0, … }, "appids": [ … ] } }
+
+$ agc app info bad-id --envelope        # on failure
+{ "ok": false, "error": { "error": "AgcApiError", "code": 204144641, "message": "…" } }
+```
+
+Without `--envelope`, `--json` keeps the raw contract (the API response as the
+top-level document); the exit code remains the definitive success/failure signal
+either way.
+
 ## Masking sensitive data
 
 To avoid leaking secrets and PII into terminals, logs, screenshots or an agent's
@@ -149,22 +166,32 @@ it always prints the real JWT regardless of masking.
 
 ## Exit codes
 
+The exit code is the definitive success/failure signal — a shell-level agent can
+branch on it without parsing stdout:
+
 | Code | Meaning |
 | --- | --- |
 | `0` | Success |
-| `1` | Any error — bad credentials, network/HTTP failure, or an AGC business error (`ret.code != 0`) |
+| `1` | Generic error (unexpected failure, or a non-auth HTTP status) |
+| `2` | Usage error — unknown command, or a bad/missing argument or option |
+| `3` | Authentication error — missing/invalid credentials, or HTTP `401`/`403` |
+| `4` | Network / transport error — the request never got an HTTP response (DNS, connection, timeout) |
+| `5` | AGC business error — a `2xx` response with a non-zero `ret.code` |
 
 On error:
 
 - **Human mode** prints `✗ <label>: <message>` to **stderr**.
-- **JSON mode** prints one structured error document to **stdout**:
+- **JSON mode** prints one structured error document to **stdout** (wrapped in
+  `{ ok: false, error }` under `--envelope`):
 
 ```json
 { "error": "AgcApiError", "code": 204144641, "message": "…", "response": { } }
 ```
 
-Error `error` is one of `AgcApiError` (2xx with non-zero `ret.code`, includes
-`code`), `AgcHttpError` (network / non-2xx, includes `status`), or `Error`.
+Error `error` is `AgcApiError` (non-zero `ret.code`, includes `code`),
+`AgcHttpError` (network / non-2xx, includes `status`), an `Agc*Error` name such
+as `AgcCredentialsError`, or `Error`. Error `response`/`body` payloads are
+**masked** like any other output unless `--no-mask` is set.
 
 ## The `--data` convention
 

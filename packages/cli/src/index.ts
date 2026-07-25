@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Command } from 'commander';
+import { Command, CommanderError } from 'commander';
 import { parseIntFlag } from './run';
-import { handleError } from './output';
+import { ExitCode, handleError } from './output';
 import { registerAuthCommands } from './commands/auth';
 import { registerReleaseCommands } from './commands/release';
 import { registerPublishingCommands } from './commands/publishing';
@@ -26,6 +26,7 @@ program
   .option('-c, --credentials <path>', 'path to the Service Account *.private.json file')
   .option('-s, --site <site>', 'region site: CN | DE | SG | RU (or an explicit base URL; default: CN)')
   .option('--json', 'output raw JSON instead of formatted tables')
+  .option('--envelope', 'wrap JSON output as { ok, data } / { ok, error } (implies --json)')
   .option('--no-mask', 'do not redact sensitive values (PII, secrets, signed URLs)')
   .option('-v, --verbose', 'log each HTTP request to stderr')
   .option('--timeout <seconds>', 'request timeout in seconds', parseIntFlag(1))
@@ -62,6 +63,21 @@ Examples:
 `,
 );
 
+// Route commander's own parse failures (unknown command, bad/missing option)
+// to a distinct usage exit code instead of the generic 1, and let --help/--version
+// exit cleanly. Commander has already written its message to std{out,err}.
+// exitOverride() is per-command and not inherited, so apply it across the tree —
+// errors thrown inside a subcommand must propagate to the catch below, not exit(1).
+function applyExitOverride(cmd: Command): void {
+  cmd.exitOverride();
+  for (const sub of cmd.commands) applyExitOverride(sub);
+}
+applyExitOverride(program);
+
 program.parseAsync(process.argv).catch((err) => {
+  if (err instanceof CommanderError) {
+    process.exitCode = err.exitCode === 0 ? ExitCode.SUCCESS : ExitCode.USAGE;
+    return;
+  }
   handleError(err);
 });

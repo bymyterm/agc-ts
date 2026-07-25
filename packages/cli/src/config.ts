@@ -2,12 +2,13 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import pc from 'picocolors';
-import { AgcClient, loadCredentialsFromFile, type AgcSite } from '@byterm/agc-sdk';
+import { AgcClient, AgcCredentialsError, loadCredentialsFromFile, type AgcSite } from '@byterm/agc-sdk';
 
 export interface GlobalOptions {
   credentials?: string;
   site?: string;
   json?: boolean;
+  envelope?: boolean;
   verbose?: boolean;
   timeout?: number;
 }
@@ -27,7 +28,7 @@ export function resolveCredentialsPath(explicit?: string): string {
   const candidates = credentialCandidates(explicit);
   const found = candidates.find((p) => existsSync(p));
   if (!found) {
-    throw new Error(
+    throw new AgcCredentialsError(
       'No Service Account credentials found. Provide one with:\n' +
         '  --credentials <path>   or   AGC_CREDENTIALS=<path>\n' +
         `Searched:\n${candidates.map((c) => `  - ${c}`).join('\n')}`,
