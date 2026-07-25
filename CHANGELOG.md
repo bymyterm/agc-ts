@@ -5,6 +5,28 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [0.3.0] - 2026-07-25
+
+### Added
+
+- `--envelope` global flag: wraps `--json` output in a stable `{ ok, data }` on
+  success / `{ ok, error }` on failure, so an agent can branch on one field
+  regardless of which command ran. Default `--json` keeps the raw contract (the
+  API response as the top-level document).
+
+### Changed
+
+- **Breaking:** CLI exit codes are now granular — `2` usage error, `3`
+  authentication error (missing/invalid credentials, HTTP `401`/`403`), `4`
+  network/transport error, `5` AGC business error (`ret.code != 0`); other
+  failures remain `1`. Success is still `0` and every failure is still
+  non-zero, so `$? -ne 0` checks are unaffected — only code that branched on the
+  literal `1` needs updating.
+- JSON error payloads (`response`/`body`) are now redacted by default like all
+  other output; pass `--no-mask` for the raw values.
+- JSON error `error` field now reports the specific `Agc*Error` name (e.g.
+  `AgcCredentialsError`) instead of a generic `Error`.
+
 ## [0.2.0] - 2026-07-18
 
 ### Added
