@@ -24,17 +24,45 @@ export interface CompileWaitConfig {
 }
 
 /**
+ * A material value per language/device: either the bare file(s), or an object
+ * wrapping them with `landscape: true` (AGC `showType` 1; default is portrait).
+ * Screenshots and videos updated together for the same language/device must
+ * share one orientation — AGC rejects mixed orientations.
+ */
+export type MaterialValue<T> = T | { files: T; landscape?: boolean };
+
+/**
  * Localized, per-device material files. Keyed by language, then by numeric
  * `deviceType` (e.g. `4` = phone, `5` = tablet). Values are file paths that the
  * CLI uploads and binds.
  */
-export type LangDeviceFiles<T extends string | string[]> = Record<string, Record<number | string, T>>;
+export type LangDeviceFiles<T extends string | string[]> = Record<string, Record<number | string, MaterialValue<T>>>;
+
+/**
+ * One video with its poster image. AGC requires the video and poster uploaded
+ * as an adjacent, video-first pair — the CLI handles the interleaving.
+ */
+export interface VideoPair {
+  /** Video file (MOV/MP4, ≤500MB, 15s–2min; phone 1080×1920 portrait / 1920×1080 landscape). */
+  video: string;
+  /** Poster image (PNG/JPG ≤2MB, WEBP ≤100KB; 450×800 portrait / 800×450 landscape). */
+  poster: string;
+}
+
+/** Localized, per-device videos: an array of {@link VideoPair}s, optionally wrapped with `landscape`. */
+export type LangDeviceVideos = Record<string, Record<number | string, MaterialValue<VideoPair[]>>>;
 
 export interface ReleaseMaterials {
   /** One icon file per language/device. */
   icon?: LangDeviceFiles<string>;
   /** One or more screenshots per language/device (order preserved). */
   screenshots?: LangDeviceFiles<string | string[]>;
+  /** Store listing (intro) videos with posters — max 3 pairs per language/device. */
+  introVideos?: LangDeviceVideos;
+  /** Recommendation video with poster — exactly 1 pair per language/device. */
+  rcmdVideo?: LangDeviceVideos;
+  /** Recommendation images per language/device. */
+  rcmdPics?: LangDeviceFiles<string | string[]>;
 }
 
 /** Update notes: a single string (see `notesLang`) or per-language strings. */

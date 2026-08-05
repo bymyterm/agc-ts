@@ -27,6 +27,19 @@ include breaking changes.
 - JSON error `error` field now reports the specific `Agc*Error` name (e.g.
   `AgcCredentialsError`) instead of a generic `Error`.
 
+## [Unreleased]
+
+### Added
+
+- Release config `materials` video support: `introVideos` (store listing
+  videos, ≤3 per language/device) and `rcmdVideo` (recommendation video, 1) as
+  `{ video, poster }` pairs — uploaded video-first and interleaved as AGC
+  requires — plus `rcmdPics` (recommendation images).
+- Material orientation: any material value may be wrapped as
+  `{ files: …, landscape: true }` (AGC `showType`); screenshots/videos updated
+  together for one language/device are validated to share an orientation
+  before upload.
+
 ## [0.2.0] - 2026-07-18
 
 ### Added

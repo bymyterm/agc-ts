@@ -77,6 +77,9 @@ export default defineRelease({
       'zh-CN': { 4: ['./store/zh/1.png', './store/zh/2.png'] },
       'en-US': { 4: ['./store/en/1.png', './store/en/2.png'] },
     },
+    introVideos: {                          // store videos: ≤3 pairs, video+poster interleaved
+      'zh-CN': { 4: [{ video: './store/v1.mp4', poster: './store/v1.png' }] },
+    },
   },
   compile: { initialDelay: 120 },
   submit: false,                          // safe default; --submit overrides
@@ -120,10 +123,17 @@ Details:
   `--release-time` and the compile-wait flags (`--no-wait`, `--poll-interval`,
   `--wait-timeout`, `--initial-delay`) override the config; `--site` overrides
   `config.site`.
-- **Materials.** Each path under `materials.icon` / `materials.screenshots` is
-  uploaded and bound via `app-file-info`, keyed by language → numeric
-  `deviceType` (e.g. `4` = phone). `screenshots` values may be a single path or
-  an ordered array.
+- **Materials.** Each path under `materials.icon` / `materials.screenshots` /
+  `materials.rcmdPics` is uploaded and bound via `app-file-info`, keyed by
+  language → numeric `deviceType` (e.g. `4` = phone). `screenshots` values may
+  be a single path or an ordered array. `materials.introVideos` (≤3 per
+  language/device) and `materials.rcmdVideo` (exactly 1) take
+  `{ video, poster }` pairs — AGC requires each video immediately followed by
+  its poster, which the CLI interleaves for you. Wrap any value as
+  `{ files: …, landscape: true }` to switch orientation (AGC `showType`);
+  materials updated together for one language/device must share an
+  orientation, which the CLI validates before uploading. Videos are read into
+  memory for upload — keep them under AGC's 500MB limit.
 - **Languages & notes.** `languages` updates per-language listing fields
   (`appName`, `appDesc`, `briefInfo`, `newFeatures`) via `app-language-info`
   before the compile wait. `notes` remains as a `newFeatures`-only shorthand (a
@@ -143,7 +153,8 @@ Details:
 `cnMainland?` · `notes?` (string or `{ [lang]: string }`) · `notesLang?` ·
 `languages?` (`{ [lang]: { appName?, appDesc?, briefInfo?, newFeatures? } }`) ·
 `review?` (`{ remark?, testUserName?, testUserPassword? }`) ·
-`materials?` (`{ icon?, screenshots? }`) · `releaseTime?` · `submitBody?` ·
+`materials?` (`{ icon?, screenshots?, introVideos?, rcmdVideo?, rcmdPics? }`) ·
+`releaseTime?` · `submitBody?` ·
 `submit?` · `compile?` (`{ wait?, initialDelay?, pollInterval?, timeout? }`) ·
 `site?`
 

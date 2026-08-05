@@ -241,7 +241,10 @@ export default defineRelease({
     'en-US': { newFeatures: 'Bug fixes', appDesc: '…' }, // appName/briefInfo also supported
   },
   review: { remark: 'Test guide for the review team…' }, // + testUserName/testUserPassword
-  materials: { screenshots: { 'zh-CN': { 4: ['./store/1.png', './store/2.png'] } } },
+  materials: {
+    screenshots: { 'zh-CN': { 4: ['./store/1.png', './store/2.png'] } },
+    introVideos: { 'zh-CN': { 4: [{ video: './store/v1.mp4', poster: './store/v1.png' }] } },
+  },
   submit: false,
 });
 ```

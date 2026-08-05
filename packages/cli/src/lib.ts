@@ -17,4 +17,7 @@ export type {
   ReleaseReviewInfo,
   CompileWaitConfig,
   LangDeviceFiles,
+  LangDeviceVideos,
+  MaterialValue,
+  VideoPair,
 } from './config-schema';

@@ -1,7 +1,16 @@
 import { basename } from 'node:path';
 import type { AgcClient } from '@byterm/agc-sdk';
 import { PackageCompileState } from '@byterm/agc-sdk';
-import type { ReleaseConfig, ReleaseLanguageInfo, ReleaseReviewInfo, TestConfig, LangDeviceFiles } from './config-schema';
+import type {
+  LangDeviceFiles,
+  LangDeviceVideos,
+  MaterialValue,
+  ReleaseConfig,
+  ReleaseLanguageInfo,
+  ReleaseMaterials,
+  ReleaseReviewInfo,
+  TestConfig,
+} from './config-schema';
 
 /** Progress sink — the CLI wires this to `progress()`. */
 export type Log = (message: string) => void;
@@ -15,7 +24,7 @@ export interface ReleaseSummary {
   languages?: string[];
   /** Whether review-support info (remark / demo account) was updated. */
   reviewUpdated?: boolean;
-  materials?: { icons: number; screenshots: number };
+  materials?: { icons: number; screenshots: number; introVideos?: number; rcmdVideos?: number; rcmdPics?: number };
   releaseTime?: string;
   submitted: boolean;
 }
@@ -100,7 +109,16 @@ function buildReviewBody(review: ReleaseReviewInfo): Record<string, unknown> {
   return body;
 }
 
-/** Upload every material file and build an app-file-info list (appIconList/screenShotList). */
+/** Unwrap a {@link MaterialValue} into its files and AGC `showType` (0 portrait, 1 landscape). */
+function unwrapMaterial<T>(value: MaterialValue<T>): { files: T; showType: number } {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value) && 'files' in value) {
+    const wrapped = value as { files: T; landscape?: boolean };
+    return { files: wrapped.files, showType: wrapped.landscape ? 1 : 0 };
+  }
+  return { files: value as T, showType: 0 };
+}
+
+/** Upload every material file and build an app-file-info list (appIconList/screenShotList/rcmdPicList). */
 async function buildMaterialList(
   client: AgcClient,
   appId: string,
@@ -113,7 +131,8 @@ async function buildMaterialList(
   let count = 0;
   for (const [lang, byDevice] of Object.entries(map)) {
     const fileInfoList: Array<Record<string, unknown>> = [];
-    for (const [deviceType, files] of Object.entries(byDevice)) {
+    for (const [deviceType, raw] of Object.entries(byDevice)) {
+      const { files, showType } = unwrapMaterial(raw);
       const paths = Array.isArray(files) ? files : [files];
       const objectIdList: string[] = [];
       for (const filePath of paths) {
@@ -122,11 +141,82 @@ async function buildMaterialList(
         objectIdList.push(objectId);
         count++;
       }
-      fileInfoList.push({ deviceType: Number(deviceType), objectIdList, showType: 0 });
+      fileInfoList.push({ deviceType: Number(deviceType), objectIdList, showType });
     }
     list.push({ lang, fileInfoList });
   }
   return { list, count };
+}
+
+/**
+ * Upload video+poster pairs and build an app-file-info list
+ * (introVideoList/rcmdVideoList). AGC requires each video immediately followed
+ * by its poster in `objectIdList`.
+ */
+async function buildVideoList(
+  client: AgcClient,
+  appId: string,
+  map: LangDeviceVideos,
+  cnMainland: 0 | 1 | undefined,
+  label: string,
+  maxPairs: number,
+  log: Log,
+): Promise<{ list: Array<Record<string, unknown>>; count: number }> {
+  const list: Array<Record<string, unknown>> = [];
+  let count = 0;
+  for (const [lang, byDevice] of Object.entries(map)) {
+    const fileInfoList: Array<Record<string, unknown>> = [];
+    for (const [deviceType, raw] of Object.entries(byDevice)) {
+      const { files: pairs, showType } = unwrapMaterial(raw);
+      if (pairs.length > maxPairs) {
+        throw new Error(
+          `${label}: at most ${maxPairs} video(s) per language/device — ${lang}/${deviceType} has ${pairs.length}.`,
+        );
+      }
+      const objectIdList: string[] = [];
+      for (const pair of pairs) {
+        log(`Uploading ${label} (${lang}/${deviceType}) ${pair.video}…`);
+        const video = await client.upload.uploadFile({ appId, filePath: pair.video, chineseMainlandFlag: cnMainland });
+        objectIdList.push(video.objectId);
+        log(`Uploading ${label} poster (${lang}/${deviceType}) ${pair.poster}…`);
+        const poster = await client.upload.uploadFile({ appId, filePath: pair.poster, chineseMainlandFlag: cnMainland });
+        objectIdList.push(poster.objectId);
+        count++;
+      }
+      fileInfoList.push({ deviceType: Number(deviceType), objectIdList, showType });
+    }
+    list.push({ lang, fileInfoList });
+  }
+  return { list, count };
+}
+
+/**
+ * AGC rejects an app-file-info update where screenshots and videos for the
+ * same language/device have different orientations — catch that client-side.
+ */
+function assertMaterialOrientations(materials: ReleaseMaterials): void {
+  const showTypeByTarget = new Map<string, { showType: number; label: string }>();
+  const note = (map: Record<string, Record<number | string, MaterialValue<unknown>>> | undefined, label: string) => {
+    for (const [lang, byDevice] of Object.entries(map ?? {})) {
+      for (const [deviceType, raw] of Object.entries(byDevice)) {
+        const { showType } = unwrapMaterial(raw);
+        const key = `${lang}/${deviceType}`;
+        const prev = showTypeByTarget.get(key);
+        if (prev && prev.showType !== showType) {
+          const name = (s: number) => (s ? 'landscape' : 'portrait');
+          throw new Error(
+            `Mixed orientations for ${key}: ${label} is ${name(showType)} but ${prev.label} is ${name(prev.showType)}. ` +
+              'AGC requires materials updated together for one language/device to share an orientation.',
+          );
+        }
+        showTypeByTarget.set(key, { showType, label });
+      }
+    }
+  };
+  note(materials.screenshots, 'screenshots');
+  note(materials.introVideos, 'introVideos');
+  note(materials.rcmdVideo, 'rcmdVideo');
+  note(materials.rcmdPics, 'rcmdPics');
 }
 
 /** Run the production release workflow. */
@@ -165,32 +255,41 @@ export async function runRelease(client: AgcClient, cfg: ReleaseConfig, log: Log
     }
   }
 
-  // Materials (icon / screenshots)
+  // Materials (icon / screenshots / videos / recommendation images)
   let materials: ReleaseSummary['materials'];
-  if (cfg.materials?.icon || cfg.materials?.screenshots) {
+  const mats = cfg.materials;
+  if (mats && (mats.icon || mats.screenshots || mats.introVideos || mats.rcmdVideo || mats.rcmdPics)) {
+    assertMaterialOrientations(mats);
     const body: Record<string, unknown> = {};
-    let icons = 0;
-    let screenshots = 0;
-    if (cfg.materials.icon) {
-      const { list, count } = await buildMaterialList(client, appId, cfg.materials.icon, cfg.cnMainland, 'icon', log);
+    const counts: NonNullable<ReleaseSummary['materials']> = { icons: 0, screenshots: 0 };
+    if (mats.icon) {
+      const { list, count } = await buildMaterialList(client, appId, mats.icon, cfg.cnMainland, 'icon', log);
       body.appIconList = list;
-      icons = count;
+      counts.icons = count;
     }
-    if (cfg.materials.screenshots) {
-      const { list, count } = await buildMaterialList(
-        client,
-        appId,
-        cfg.materials.screenshots,
-        cfg.cnMainland,
-        'screenshot',
-        log,
-      );
+    if (mats.screenshots) {
+      const { list, count } = await buildMaterialList(client, appId, mats.screenshots, cfg.cnMainland, 'screenshot', log);
       body.screenShotList = list;
-      screenshots = count;
+      counts.screenshots = count;
+    }
+    if (mats.introVideos) {
+      const { list, count } = await buildVideoList(client, appId, mats.introVideos, cfg.cnMainland, 'intro video', 3, log);
+      body.introVideoList = list;
+      counts.introVideos = count;
+    }
+    if (mats.rcmdVideo) {
+      const { list, count } = await buildVideoList(client, appId, mats.rcmdVideo, cfg.cnMainland, 'recommendation video', 1, log);
+      body.rcmdVideoList = list;
+      counts.rcmdVideos = count;
+    }
+    if (mats.rcmdPics) {
+      const { list, count } = await buildMaterialList(client, appId, mats.rcmdPics, cfg.cnMainland, 'recommendation image', log);
+      body.rcmdPicList = list;
+      counts.rcmdPics = count;
     }
     log('Binding materials…');
     await client.publishing.updateFileInfo(appId, body);
-    materials = { icons, screenshots };
+    materials = counts;
   }
 
   // Compile wait
