@@ -1,6 +1,6 @@
 {
   "name": "@byterm/agc-cli",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Command-line interface for the AppGallery Connect API",
   "keywords": [
     "appgallery",
