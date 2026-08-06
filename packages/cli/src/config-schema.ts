@@ -43,9 +43,9 @@ export type LangDeviceFiles<T extends string | string[]> = Record<string, Record
  * as an adjacent, video-first pair — the CLI handles the interleaving.
  */
 export interface VideoPair {
-  /** Video file (MOV/MP4, ≤500MB, 15s–2min; phone 1080×1920 portrait / 1920×1080 landscape). */
+  /** Video file (MOV/MP4, ≤500MB, 15s–2min; dimensions depend on the material type). */
   video: string;
-  /** Poster image (PNG/JPG ≤2MB, WEBP ≤100KB; 450×800 portrait / 800×450 landscape). */
+  /** Poster image (PNG/JPG ≤2MB, WEBP ≤100KB; dimensions depend on the material type). */
   poster: string;
 }
 
@@ -57,11 +57,20 @@ export interface ReleaseMaterials {
   icon?: LangDeviceFiles<string>;
   /** One or more screenshots per language/device (order preserved). */
   screenshots?: LangDeviceFiles<string | string[]>;
-  /** Store listing (intro) videos with posters — max 3 pairs per language/device. */
+  /**
+   * Store listing (intro) videos with posters — max 3 pairs per
+   * language/device. Phone portrait 720×1280 or 1080×1920, landscape
+   * 1280×720 or 1920×1080; poster 450×800 portrait / 800×450 landscape.
+   */
   introVideos?: LangDeviceVideos;
-  /** Recommendation video with poster — exactly 1 pair per language/device. */
+  /**
+   * Recommendation (featured-banner) video with poster — exactly 1 pair per
+   * language/device. Shown at the top of the store details page, but only
+   * served for apps in Huawei's joint-operation (联运) programs. Inherently
+   * 4:3 landscape: 1600×1200 or 1200×900; poster ≥960×720, 4:3.
+   */
   rcmdVideo?: LangDeviceVideos;
-  /** Recommendation images per language/device. */
+  /** Recommendation (featured) images per language/device. */
   rcmdPics?: LangDeviceFiles<string | string[]>;
 }
 

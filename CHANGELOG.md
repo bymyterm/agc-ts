@@ -5,6 +5,19 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [0.4.1] - 2026-08-06
+
+### Fixed
+
+- Material orientation validation no longer covers `rcmdVideo` / `rcmdPics`:
+  recommendation material is inherently 4:3 landscape, so holding it to the
+  screenshots/intro-videos rule wrongly rejected valid configs. The check now
+  applies only to `screenshots` + `introVideos`, the two lists AGC's rule
+  names.
+- Schema docs: `rcmdVideo` spec corrected (4:3, 1600×1200 or 1200×900; poster
+  ≥960×720) with a note that it is only served for apps in Huawei's
+  joint-operation (联运) programs.
+
 ## [0.4.0] - 2026-08-05
 
 ### Added

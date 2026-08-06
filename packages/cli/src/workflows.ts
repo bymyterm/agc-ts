@@ -191,8 +191,11 @@ async function buildVideoList(
 }
 
 /**
- * AGC rejects an app-file-info update where screenshots and videos for the
- * same language/device have different orientations — catch that client-side.
+ * AGC rejects an app-file-info update where screenshots and intro videos for
+ * the same language/device have different orientations — the doc's rule names
+ * those two lists — so catch it client-side. Recommendation material
+ * (rcmdVideo/rcmdPics) is exempt: it is inherently 4:3 landscape and AGC does
+ * not hold it to this rule.
  */
 function assertMaterialOrientations(materials: ReleaseMaterials): void {
   const showTypeByTarget = new Map<string, { showType: number; label: string }>();
@@ -215,8 +218,6 @@ function assertMaterialOrientations(materials: ReleaseMaterials): void {
   };
   note(materials.screenshots, 'screenshots');
   note(materials.introVideos, 'introVideos');
-  note(materials.rcmdVideo, 'rcmdVideo');
-  note(materials.rcmdPics, 'rcmdPics');
 }
 
 /** Run the production release workflow. */
