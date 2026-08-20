@@ -5,6 +5,38 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [0.5.0] - 2026-08-20
+
+### Added
+
+- `agc key gen`: local EC key pair (.p12 keystore) + CSR generation via
+  `keytool` (PATH or `$JAVA_HOME`), with password from `--password`,
+  `$AGC_KEY_PASSWORD`, or a hidden TTY prompt. Runs entirely locally — no AGC
+  credentials needed.
+- Typed flags for the signing-material commands: `cert apply`
+  (`--name`/`--type`/`--csr`/`--out`), `cert list` (`--type`/`--ids`),
+  `profile apply` (`--name`/`--type`/`--app-id`/`--cert-id`/`--device-ids`/
+  `--acl`/`--out`), `profile list` (`--app-id`/`--id`/`--from`/`--max`).
+  `--type` maps `debug`→1 / `release`→2; `-d, --data` remains as a raw escape
+  hatch and is mutually exclusive with the typed flags.
+- `cert apply --out` / `profile apply --out`: download the issued `.cer` /
+  `.p7b` from the returned signed URL (never printed unmasked).
+- New destructive commands `cert delete --ids` and `profile delete --id`, both
+  guarded by the confirmation prompt (`--yes` to skip), plus
+  `profile devices --id --device-ids` to update a profile's test devices.
+- SDK: typed cert/profile interfaces (`CertInfo`, `ApplyCertParams`,
+  `ApplyCertResponse`, `ListCertsParams`, `ListCertsResponse`,
+  `ProvisionInfo`, `ApplyProfileParams`, `ApplyProfileResponse`,
+  `ListProfilesParams`, `ListProfilesResponse`, `UpdateProfileDevicesParams`,
+  `UpdateProfileDevicesResponse`) — the provisioning methods are now fully
+  typed instead of `Record<string, unknown>`.
+
+### Fixed
+
+- `listProfiles` now sends `appId`/`provisionId` as HTTP headers as the API
+  requires (they were previously — wrongly — sent as query parameters); only
+  pagination stays in the query string.
+
 ## [0.4.1] - 2026-08-06
 
 ### Fixed

@@ -14,7 +14,7 @@ and agents.
 - [Command reference](#command-reference)
   - [**Workflows** (`release create`, `test create`)](#workflows) ·
     [`auth`](#auth) · [`app`](#app-publishing) · [`upload`](#upload) ·
-    [`device` / `cert` / `profile` / `create-appid`](#provisioning) ·
+    [`key` / `device` / `cert` / `profile` / `create-appid`](#provisioning) ·
     [`test`](#test-testing) · [`report`](#report-reports) · [`domain`](#domain-domain-management)
 - [Scripting & agents](#scripting--agents)
 
@@ -391,12 +391,16 @@ Devices, signing certificates, provisioning profiles, and app-id creation.
 
 | Command | Args / Options | Description |
 | --- | --- | --- |
+| `key gen` | `-a, --alias`, `-o, --out <p12>`, `--csr-out`, `--cn/--ou/--o/--c`, `--validity <days>`, `--password`, `--force` | Generate an EC key pair (.p12) + CSR locally via `keytool` (no AGC call) |
 | `device list` | `-n, --name`, `--from <n>`, `--max <n>`, `--order <n>` | List registered test devices |
 | `device add` | `-d, --data <json>` (required) | Batch add devices |
-| `cert list` | `-d, --data <json>` | Query certificates |
-| `cert apply` | `-d, --data <json>` (required) | Apply for a signing certificate |
-| `profile list` | `-d, --data <json>` | List provisioning profiles |
-| `profile apply` | `-d, --data <json>` (required) | Apply for a provisioning profile |
+| `cert list` | `--type debug\|release`, `--ids a,b,c`, `-d, --data <json>` | Query certificates |
+| `cert apply` | `--name`, `--type debug\|release`, `--csr <file>`, `--out <file>`, `--force`, `-d, --data <json>` | Apply for a signing certificate; `--out` downloads the `.cer` |
+| `cert delete` | `--ids a,b,c` (required), `-y, --yes` | Delete signing certificates (asks for confirmation) |
+| `profile list` | `--app-id <id>` (required), `--id <provisionId>`, `--from <n>`, `--max <n>`, `-d, --data <json>` | List provisioning profiles |
+| `profile apply` | `--name`, `--type debug\|release`, `--app-id`, `--cert-id`, `--device-ids a,b`, `--acl a,b`, `--out <file>`, `--force`, `-d, --data <json>` | Apply for a provisioning profile; `--out` downloads the `.p7b` |
+| `profile delete` | `--id <provisionId>` (required), `-y, --yes` | Delete a provisioning profile (asks for confirmation) |
+| `profile devices` | `--id <provisionId>`, `--device-ids a,b` (both required) | Update the test devices bound to a profile |
 | `create-appid` | `--project-id`, `--name`, `--package-name`, `--parent-type`, `--installation-free` | Create an APP ID under a project |
 
 ```bash
@@ -408,6 +412,36 @@ agc create-appid --project-id 10059 --name "My App" \
 `device list` sort `--order`: `1` = create-time desc, `2` = name asc.
 `create-appid`: `--parent-type` `2`=game / `13`=app; `--installation-free`
 `0`=HarmonyOS app / `1`=atomic service.
+
+For `cert apply` / `profile apply` / `cert list` / `profile list`, the typed
+flags and `-d, --data` are mutually exclusive — `--data` is the raw escape
+hatch (its value is sent to the API unchanged).
+
+#### Signing materials, end to end
+
+The full local-key → certificate → profile flow, ready for a HarmonyOS
+`build-profile.json5`:
+
+```bash
+# 1. Generate the EC key pair (.p12) and CSR locally (keytool; password via
+#    --password, $AGC_KEY_PASSWORD, or a hidden prompt):
+agc key gen --alias myapp --out myapp.p12 --cn "My App"
+
+# 2. Apply for a certificate and download it:
+agc cert apply --name myapp --type release --csr myapp.csr --out myapp.cer
+
+# 3. Apply for a provisioning profile (cert id from `agc cert list`) and
+#    download it. A `debug` profile also needs `--device-ids` (ids from
+#    `agc device list`) — the API rejects a debug profile with no devices:
+agc profile apply --name myapp --type release --app-id 1234567890 \
+  --cert-id 123456 --out myapp.p7b
+```
+
+Then reference the three files in `build-profile.json5` `signingConfigs`
+(`certpath` → `.cer`, `storeFile` → `.p12`, `profile` → `.p7b`).
+
+`key gen` runs entirely locally — it needs no credentials, only a JDK's
+`keytool` (DevEco Studio and the HarmonyOS command-line tools ship one).
 
 ### `test` (Testing)
 
@@ -502,8 +536,9 @@ Notes for agents:
 - Use `--verbose` to trace the exact HTTP requests on stderr (does not pollute
   the JSON on stdout).
 - Destructive commands (`app submit`, `app cancel-review`, `app off-shelf`,
-  `test submit`, `test stop`) ask for confirmation on a TTY; in `--json` or
-  other non-interactive use they refuse unless you pass `-y, --yes`.
+  `test submit`, `test stop`, `cert delete`, `profile delete`) ask for
+  confirmation on a TTY; in `--json` or other non-interactive use they refuse
+  unless you pass `-y, --yes`.
 - Output is masked by default. Identifiers used for scripting (`appId`,
   `versionId`, `packageId`, `projectId`, states, timestamps) are **not** masked,
   so most pipelines work unchanged. Add `--no-mask` only when you specifically

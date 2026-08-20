@@ -7,6 +7,28 @@ import { setMasking } from './mask';
 import { findConfigFile, loadConfigFile } from './load-config';
 
 type Handler = (client: AgcClient, opts: Record<string, any>, ...args: string[]) => Promise<void>;
+type BareHandler = (opts: Record<string, any>, ...args: string[]) => Promise<void>;
+
+/**
+ * Same global-option/error wiring as {@link withClient}, but for commands that
+ * run entirely locally and need no AGC client (e.g. `key gen`).
+ */
+export function withGlobals(handler: BareHandler) {
+  return async (...args: any[]) => {
+    const command = args[args.length - 1];
+    const opts = args[args.length - 2] as Record<string, any>;
+    const positional = args.slice(0, args.length - 2) as string[];
+    const globals = command.optsWithGlobals();
+    setJsonMode(!!globals.json || !!globals.envelope);
+    setEnvelope(!!globals.envelope);
+    setMasking(globals.mask !== false);
+    try {
+      await handler(opts, ...positional);
+    } catch (err) {
+      handleError(err);
+    }
+  };
+}
 
 /**
  * Wrap a command handler: resolves global options, builds the client, sets

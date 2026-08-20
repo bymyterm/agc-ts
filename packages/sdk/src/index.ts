@@ -36,7 +36,21 @@ export type {
 } from './resources/publishing';
 
 export { ProvisioningResource } from './resources/provisioning';
-export type { CreateAppIdResponse } from './resources/provisioning';
+export type {
+  CreateAppIdResponse,
+  CertInfo,
+  ApplyCertParams,
+  ApplyCertResponse,
+  ListCertsParams,
+  ListCertsResponse,
+  ProvisionInfo,
+  ApplyProfileParams,
+  ApplyProfileResponse,
+  ListProfilesParams,
+  ListProfilesResponse,
+  UpdateProfileDevicesParams,
+  UpdateProfileDevicesResponse,
+} from './resources/provisioning';
 
 export { TestingResource } from './resources/testing';
 export type {

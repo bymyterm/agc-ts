@@ -23,18 +23,18 @@ export class ProvisioningResource extends BaseResource {
   // ---- Certificates -------------------------------------------------------
 
   /** POST /publish/v3/cert — apply for a signing certificate. */
-  applyCert(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v3/cert', { body });
+  applyCert(params: ApplyCertParams): Promise<ApplyCertResponse> {
+    return this.http.post('/publish/v3/cert', { body: params });
   }
 
   /** POST /publish/v3/cert/list — query certificates. */
-  listCerts(body: Record<string, unknown> = {}): Promise<AgcResponse> {
-    return this.http.post('/publish/v3/cert/list', { body });
+  listCerts(params: ListCertsParams = {}): Promise<ListCertsResponse> {
+    return this.http.post('/publish/v3/cert/list', { body: params });
   }
 
   /** POST /publish/v2/cert/delete — delete a certificate. */
-  deleteCert(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v2/cert/delete', { body });
+  deleteCert(params: { certIds: string[] }): Promise<AgcResponse> {
+    return this.http.post('/publish/v2/cert/delete', { body: params });
   }
 
   // ---- Certificate fingerprints ------------------------------------------
@@ -57,23 +57,34 @@ export class ProvisioningResource extends BaseResource {
   // ---- Provisioning profiles ---------------------------------------------
 
   /** POST /publish/v3/provision — apply for a provisioning profile. */
-  applyProfile(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v3/provision', { body });
+  applyProfile(params: ApplyProfileParams): Promise<ApplyProfileResponse> {
+    return this.http.post('/publish/v3/provision', { body: params });
   }
 
-  /** GET /publish/v3/provision/list — list provisioning profiles. */
-  listProfiles(query: Record<string, string> = {}): Promise<AgcResponse> {
-    return this.http.get('/publish/v3/provision/list', { query });
+  /**
+   * GET /publish/v3/provision/list — list provisioning profiles.
+   * `appId` (required) and `provisionId` travel as HTTP headers; pagination
+   * (`fromRecCount`/`maxReqCount`) as query params.
+   */
+  listProfiles(params: ListProfilesParams): Promise<ListProfilesResponse> {
+    const { appId, provisionId, fromRecCount, maxReqCount } = params;
+    return this.http.get('/publish/v3/provision/list', {
+      headers: {
+        appId: String(appId),
+        ...(provisionId !== undefined ? { provisionId: String(provisionId) } : {}),
+      },
+      query: { fromRecCount, maxReqCount },
+    });
   }
 
   /** PUT /publish/v3/provision — update the devices bound to a profile. */
-  updateProfileDevices(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.put('/publish/v3/provision', { body });
+  updateProfileDevices(params: UpdateProfileDevicesParams): Promise<UpdateProfileDevicesResponse> {
+    return this.http.put('/publish/v3/provision', { body: params });
   }
 
   /** DELETE /publish/v2/provision — delete a provisioning profile. */
-  deleteProfile(query: Record<string, string>): Promise<AgcResponse> {
-    return this.http.delete('/publish/v2/provision', { query });
+  deleteProfile(params: { id: string }): Promise<AgcResponse> {
+    return this.http.delete('/publish/v2/provision', { query: { id: params.id } });
   }
 
   // ---- Devices ------------------------------------------------------------
@@ -123,5 +134,106 @@ export class ProvisioningResource extends BaseResource {
 
 export interface CreateAppIdResponse extends AgcResponse {
   appId?: string;
+  [key: string]: unknown;
+}
+
+// ---- Signing certificates ---------------------------------------------------
+
+/** A signing certificate record as returned by the cert list/apply endpoints. */
+export interface CertInfo {
+  id?: string;
+  certName?: string;
+  certType?: number;
+  createTime?: string;
+  expireTime?: string;
+  certDownloadUrl?: string;
+  [key: string]: unknown;
+}
+
+/** Body for `applyCert` — certType 1=debug, 2=release. */
+export interface ApplyCertParams {
+  csr: string;
+  certName: string;
+  certType: number;
+  [key: string]: unknown;
+}
+
+export interface ApplyCertResponse extends AgcResponse {
+  certInfo?: CertInfo;
+  [key: string]: unknown;
+}
+
+/** Body for `listCerts`. */
+export interface ListCertsParams {
+  certType?: number;
+  certIds?: string[];
+  [key: string]: unknown;
+}
+
+export interface ListCertsResponse extends AgcResponse {
+  /** Cert list (the docs table says `certInfo`, but responses carry `certList`). */
+  certList?: CertInfo[];
+  certInfo?: CertInfo[];
+  [key: string]: unknown;
+}
+
+// ---- Provisioning profiles ---------------------------------------------------
+
+/** A provisioning profile record as returned by the provision endpoints. */
+export interface ProvisionInfo {
+  id?: string;
+  provisionName?: string;
+  provisionType?: number;
+  certName?: string;
+  deviceList?: string[];
+  provisionDownloadUrl?: string;
+  updateTime?: string;
+  expireTime?: string;
+  appId?: string;
+  [key: string]: unknown;
+}
+
+/** Body for `applyProfile` — provisionType 1=debug, 2=release. */
+export interface ApplyProfileParams {
+  provisionName: string;
+  provisionType: number;
+  certId: string;
+  appId: string;
+  deviceIdList?: string[];
+  aclPermissionList?: string[];
+  [key: string]: unknown;
+}
+
+export interface ApplyProfileResponse extends AgcResponse {
+  provisionInfo?: ProvisionInfo;
+  [key: string]: unknown;
+}
+
+/**
+ * Params for `listProfiles`. `appId` (required) and `provisionId` are sent as
+ * HTTP headers; pagination goes in the query string.
+ */
+export interface ListProfilesParams {
+  appId: string;
+  provisionId?: string;
+  fromRecCount?: number;
+  maxReqCount?: number;
+}
+
+export interface ListProfilesResponse extends AgcResponse {
+  totalCount?: number;
+  provisionList?: ProvisionInfo[];
+  [key: string]: unknown;
+}
+
+/** Body for `updateProfileDevices`. */
+export interface UpdateProfileDevicesParams {
+  provisionId: string;
+  deviceIdList: string[];
+  [key: string]: unknown;
+}
+
+export interface UpdateProfileDevicesResponse extends AgcResponse {
+  provisionInfo?: ProvisionInfo;
   [key: string]: unknown;
 }
