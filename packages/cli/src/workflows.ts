@@ -1,13 +1,12 @@
 import { basename } from 'node:path';
 import type { AgcClient } from '@byterm/agc-sdk';
 import { PackageCompileState } from '@byterm/agc-sdk';
+import { assertMaterialOrientations, unwrapMaterial } from './materials';
 import type {
   LangDeviceFiles,
   LangDeviceVideos,
-  MaterialValue,
   ReleaseConfig,
   ReleaseLanguageInfo,
-  ReleaseMaterials,
   ReleaseReviewInfo,
   TestConfig,
 } from './config-schema';
@@ -109,15 +108,6 @@ function buildReviewBody(review: ReleaseReviewInfo): Record<string, unknown> {
   return body;
 }
 
-/** Unwrap a {@link MaterialValue} into its files and AGC `showType` (0 portrait, 1 landscape). */
-function unwrapMaterial<T>(value: MaterialValue<T>): { files: T; showType: number } {
-  if (typeof value === 'object' && value !== null && !Array.isArray(value) && 'files' in value) {
-    const wrapped = value as { files: T; landscape?: boolean };
-    return { files: wrapped.files, showType: wrapped.landscape ? 1 : 0 };
-  }
-  return { files: value as T, showType: 0 };
-}
-
 /** Upload every material file and build an app-file-info list (appIconList/screenShotList/rcmdPicList). */
 async function buildMaterialList(
   client: AgcClient,
@@ -188,36 +178,6 @@ async function buildVideoList(
     list.push({ lang, fileInfoList });
   }
   return { list, count };
-}
-
-/**
- * AGC rejects an app-file-info update where screenshots and intro videos for
- * the same language/device have different orientations — the doc's rule names
- * those two lists — so catch it client-side. Recommendation material
- * (rcmdVideo/rcmdPics) is exempt: it is inherently 4:3 landscape and AGC does
- * not hold it to this rule.
- */
-function assertMaterialOrientations(materials: ReleaseMaterials): void {
-  const showTypeByTarget = new Map<string, { showType: number; label: string }>();
-  const note = (map: Record<string, Record<number | string, MaterialValue<unknown>>> | undefined, label: string) => {
-    for (const [lang, byDevice] of Object.entries(map ?? {})) {
-      for (const [deviceType, raw] of Object.entries(byDevice)) {
-        const { showType } = unwrapMaterial(raw);
-        const key = `${lang}/${deviceType}`;
-        const prev = showTypeByTarget.get(key);
-        if (prev && prev.showType !== showType) {
-          const name = (s: number) => (s ? 'landscape' : 'portrait');
-          throw new Error(
-            `Mixed orientations for ${key}: ${label} is ${name(showType)} but ${prev.label} is ${name(prev.showType)}. ` +
-              'AGC requires materials updated together for one language/device to share an orientation.',
-          );
-        }
-        showTypeByTarget.set(key, { showType, label });
-      }
-    }
-  };
-  note(materials.screenshots, 'screenshots');
-  note(materials.introVideos, 'introVideos');
 }
 
 /** Run the production release workflow. */

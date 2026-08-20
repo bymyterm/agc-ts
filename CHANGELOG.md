@@ -5,6 +5,20 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [0.6.0] - 2026-08-20
+
+### Added
+
+- `agc release validate` / `agc test validate`: local-only validation of the
+  `.agc/release.*` / `.agc/test.*` config files — no AGC calls, no credentials.
+  Errors (unknown keys, wrong types, malformed materials, mixed
+  screenshot/intro-video orientations, bad `releaseTime`, missing
+  `appId`/`packageName`) fail the command; warnings (missing files on disk,
+  unknown device types, `submit` without notes, both `appId` and
+  `packageName` set) fail it only under `--strict`. Keys starting with `_` are
+  exempt from unknown-key checks. `--json` prints
+  `{ ok, errors, warnings }` with JSON paths per issue.
+
 ## [0.5.0] - 2026-08-20
 
 ### Added

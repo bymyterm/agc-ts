@@ -3,10 +3,13 @@ import { readFileSync } from 'node:fs';
 import { withClient, parseData, parseIntFlag, dataHelp, withConfig } from '../run';
 import { output, printKeyValue, progress, success } from '../output';
 import { runRelease } from '../workflows';
+import { registerValidateCommand } from './validate';
 import type { ReleaseConfig } from '../config-schema';
 
 export function registerReleaseCommands(program: Command): void {
   const release = program.command('release').description('Release workflows for production publishing');
+
+  registerValidateCommand(release, 'release');
 
   // ---- Config-driven: agc release run ------------------------------------
   release

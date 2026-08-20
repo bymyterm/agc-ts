@@ -4,10 +4,13 @@ import { withClient, parseData, parseIntFlag, dataHelp, withConfig } from '../ru
 import { confirmAction } from '../confirm';
 import { output, printKeyValue, printTable, progress, success } from '../output';
 import { runTest } from '../workflows';
+import { registerValidateCommand } from './validate';
 import type { TestConfig } from '../config-schema';
 
 export function registerTestingCommands(program: Command): void {
   const test = program.command('test').description('Testing — test versions, groups, invitations');
+
+  registerValidateCommand(test, 'test');
 
   // ---- Config-driven: agc test run ---------------------------------------
   test

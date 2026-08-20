@@ -256,6 +256,30 @@ export default defineRelease({
 See [WORKFLOWS.md → Config files](../../WORKFLOWS.md#config-files-agcreleasets--agctestts)
 for the full schema.
 
+#### `release validate` / `test validate` — local config check
+
+Validates a `.agc/release.*` / `.agc/test.*` config file **locally** — no AGC
+calls, no credentials needed. Catches schema mistakes (unknown keys, wrong
+types, malformed materials, mixed screenshot/video orientations, bad
+`releaseTime` format, missing `appId`/`packageName`, …) before a run hits the
+API.
+
+```bash
+agc release validate [--config <path>] [--strict]
+agc test validate [--config <path>] [--strict]
+```
+
+- **Errors** fail the command (exit 1): unknown keys, wrong types, bad
+  material shapes, orientation conflicts, invalid `releaseTime`, etc.
+- **Warnings** don't fail it by default: files that don't exist on disk
+  (resolved relative to the current working directory, like `run` does),
+  unknown `deviceType` keys, `submit: true` without update notes, or
+  `appId` + `packageName` both set. `--strict` promotes warnings to errors.
+- Keys starting with `_` (e.g. `_comment`) are exempt from unknown-key checks.
+
+Human mode prints one line per issue (`✗` errors, `!` warnings); `--json`
+prints `{ ok, errors: [{path, message}], warnings: [{path, message}] }`.
+
 #### `release create <appId> <file>` — production release
 
 Runs: **upload** the package → **bind** it to the app → (config) **update
