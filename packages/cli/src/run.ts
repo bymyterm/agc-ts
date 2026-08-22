@@ -102,6 +102,38 @@ export function dataHelp(subject: string): string {
   return `${subject} as JSON (inline, @file, or - for stdin)`;
 }
 
+/** Split a comma-separated flag (`a,b,c`) into a trimmed, non-empty list. */
+export function splitList(value?: string): string[] | undefined {
+  if (!value) return undefined;
+  const list = value.split(',').map((s) => s.trim()).filter(Boolean);
+  return list.length ? list : undefined;
+}
+
+/** Typed flags and `--data` are mutually exclusive ways to build a request body. */
+export function rejectMixedData(opts: Record<string, any>, flags: string[]): void {
+  if (opts.data && flags.some((f) => opts[f] !== undefined)) {
+    throw new Error(`--data cannot be combined with ${flags.map((f) => `--${f}`).join(', ')}.`);
+  }
+}
+
+/** Require a string flag, pointing at `-d/--data` as the alternative. */
+export function requireFlag(opts: Record<string, any>, flag: string, dashed = flag): string {
+  const value = opts[flag];
+  if (value === undefined || value === null || value === '') {
+    throw new Error(`Missing required option --${dashed} (or pass -d/--data instead).`);
+  }
+  return String(value);
+}
+
+/** Like {@link requireFlag} but for flags already parsed to a number. */
+export function requireParsed(opts: Record<string, any>, flag: string, dashed = flag): number {
+  const value = opts[flag];
+  if (value === undefined || value === null) {
+    throw new Error(`Missing required option --${dashed} (or pass -d/--data instead).`);
+  }
+  return Number(value);
+}
+
 /**
  * Shared wiring for the config-driven `release run` / `test run` commands:
  * sets output modes, loads the .agc config file, applies flag overrides,

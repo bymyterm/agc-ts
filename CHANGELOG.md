@@ -5,6 +5,35 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [0.7.0] - 2026-08-23
+
+### Added
+
+- The CLI now exposes the full Testing API surface: `test update`,
+  `test delete-version`, `test detect-report`, `test open-test`,
+  `test promote` (open test → full/phased release), `test delete-group`,
+  `test members`, `test add-members`, `test remove-members`, `test notify`,
+  `test invite-code` and `test stop-code`. All take typed flags with a
+  mutually-exclusive `-d, --data` escape hatch; the destructive ones
+  (`delete-version`, `promote`, `delete-group`, `remove-members`, `stop-code`)
+  are guarded by the confirmation prompt (`--yes` to skip).
+- SDK: the Testing resource methods are now fully typed with request/response
+  interfaces derived from the API docs (`UpdateTestVersionBody`,
+  `UpdateEffectiveVersionBody`, `UpdateOpenTestBody`, `DetectReportResponse`,
+  `CreateTestGroupBody`/`Response`, `ListTestGroupsParams`/`Response`,
+  `AddTestMembersBody`, `DeleteTestMembersBody`,
+  `ListTestMembersParams`/`Response`, `NotifyTestMembersBody`,
+  `GenerateInvitationCodeBody`/`Response`, `StopInvitationCodeBody`,
+  `GroupInvitationCodeResponse`, plus the data models `OpenTestInfo`,
+  `TestTaskInfo`, `PhasedReleaseInfo`, `VersionExtInfo`, `SimpleGroupInfo`,
+  `InvitationCodeInfo`, `TesterInfo`, `PageInfo`, …).
+
+### Fixed
+
+- SDK `deleteMembers` now sends `groupId`/`deleteTesterIds` in the DELETE
+  **body** as the API doc specifies (they were previously sent as query
+  params); `deleteVersion` sends `versionId` as a query param per the doc.
+
 ## [0.6.0] - 2026-08-20
 
 ### Added

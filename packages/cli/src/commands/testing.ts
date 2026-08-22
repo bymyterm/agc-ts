@@ -1,11 +1,33 @@
 import { basename } from 'node:path';
-import type { Command } from 'commander';
-import { withClient, parseData, parseIntFlag, dataHelp, withConfig } from '../run';
+import { InvalidArgumentError, type Command } from 'commander';
+import type {
+  AddTestMembersBody,
+  CreateTestGroupBody,
+  DeleteTestMembersBody,
+  GenerateInvitationCodeBody,
+  ListTestGroupsParams,
+  ListTestMembersParams,
+  NotifyTestMembersBody,
+  OpenTestInfo,
+  StopInvitationCodeBody,
+  StopTestVersionBody,
+  UpdateEffectiveVersionBody,
+  UpdateOpenTestBody,
+  UpdateTestVersionBody,
+} from '@byterm/agc-sdk';
+import { withClient, parseData, parseIntFlag, dataHelp, withConfig, splitList, rejectMixedData, requireFlag, requireParsed } from '../run';
 import { confirmAction } from '../confirm';
 import { output, printKeyValue, printTable, progress, success } from '../output';
 import { runTest } from '../workflows';
 import { registerValidateCommand } from './validate';
 import type { TestConfig } from '../config-schema';
+
+/** Commander argParser: `full` → 1, `phased` → 2 (test-version release type). */
+function fullPhasedFlag(value: string): number {
+  if (value === 'full') return 1;
+  if (value === 'phased') return 2;
+  throw new InvalidArgumentError(`must be "full" or "phased" (got "${value}")`);
+}
 
 export function registerTestingCommands(program: Command): void {
   const test = program.command('test').description('Testing — test versions, groups, invitations');
@@ -131,7 +153,7 @@ export function registerTestingCommands(program: Command): void {
     .action(
       withClient(async (client, opts, appId) => {
         await confirmAction(`Stop a test version of app ${appId}?`, opts.yes);
-        const res = await client.testing.stopVersion(appId, parseData(opts.data));
+        const res = await client.testing.stopVersion(appId, parseData(opts.data) as StopTestVersionBody);
         output(res, () => success('Test version stopped.'));
       }),
     );
@@ -143,9 +165,9 @@ export function registerTestingCommands(program: Command): void {
     .option('-d, --data <json>', dataHelp('query params'))
     .action(
       withClient(async (client, opts, appId) => {
-        const res = await client.testing.listGroups(appId, parseData(opts.data) as Record<string, string>);
+        const res = await client.testing.listGroups(appId, parseData(opts.data) as ListTestGroupsParams);
         output(res, () => {
-          const list = (res.groupList ?? res.list ?? []) as Array<Record<string, unknown>>;
+          const list = (res.groups ?? res.groupList ?? res.list ?? []) as Array<Record<string, unknown>>;
           printTable(list);
         });
       }),
@@ -157,7 +179,7 @@ export function registerTestingCommands(program: Command): void {
     .requiredOption('-d, --data <json>', dataHelp('group payload'))
     .action(
       withClient(async (client, opts, appId) => {
-        const res = await client.testing.createGroup(appId, parseData(opts.data));
+        const res = await client.testing.createGroup(appId, parseData(opts.data) as CreateTestGroupBody);
         output(res, () => success('Test group created.'));
       }),
     );
@@ -168,11 +190,292 @@ export function registerTestingCommands(program: Command): void {
     .requiredOption('-d, --data <json>', dataHelp('invitation payload'))
     .action(
       withClient(async (client, opts, appId) => {
-        const res = await client.testing.generateInvitationCode(appId, parseData(opts.data));
+        const res = await client.testing.generateInvitationCode(appId, parseData(opts.data) as GenerateInvitationCodeBody);
         output(res, () => {
           success('Invitation code generated.');
           if (Object.keys(res as object).length) printKeyValue(res as Record<string, unknown>);
         });
       }),
     );
+
+  // ---- Version lifecycle ---------------------------------------------------
+  test
+    .command('update <appId>')
+    .description('Update a (non-live) test version')
+    .option('--version-id <id>', 'test version id')
+    .option('--pkg-id <id>', 'package id to attach (must be compiled: successStatus 0)')
+    .option('--desc <text>', 'test version description (openTestInfo.testDesc)')
+    .option('--countries <list>', 'comma-separated distribution country codes (open tests), e.g. CN,DE')
+    .option('-d, --data <json>', dataHelp('raw update payload (languages, deviceTypes, extInfo, …)'))
+    .action(
+      withClient(async (client, opts, appId) => {
+        rejectMixedData(opts, ['versionId', 'pkgId', 'desc', 'countries']);
+        const body: UpdateTestVersionBody = opts.data
+          ? (parseData(opts.data) as UpdateTestVersionBody)
+          : {
+              versionId: requireFlag(opts, 'versionId', 'version-id'),
+              pkgId: opts.pkgId,
+              distCountryList: opts.countries,
+              openTestInfo: opts.desc ? ({ testDesc: opts.desc } as OpenTestInfo) : undefined,
+            };
+        const res = await client.testing.updateVersion(appId, body);
+        output(res, () => success('Test version updated.'));
+      }),
+    );
+
+  test
+    .command('delete-version <appId>')
+    .description('Delete a test version')
+    .option('--version-id <id>', 'test version id')
+    .option('-d, --data <json>', dataHelp('query params (versionId)'))
+    .option('-y, --yes', 'skip the confirmation prompt')
+    .action(
+      withClient(async (client, opts, appId) => {
+        rejectMixedData(opts, ['versionId']);
+        const versionId = opts.data
+          ? requireFlag({ versionId: (parseData(opts.data) as { versionId?: unknown }).versionId }, 'versionId', 'versionId in --data')
+          : requireFlag(opts, 'versionId', 'version-id');
+        await confirmAction(`Delete test version ${versionId} of app ${appId}?`, opts.yes);
+        const res = await client.testing.deleteVersion(appId, { versionId });
+        output(res, () => success('Test version deleted.'));
+      }),
+    );
+
+  test
+    .command('detect-report <appId>')
+    .description('Query the listing self-check report for a test version')
+    .requiredOption('--version-id <id>', 'test version id')
+    .action(
+      withClient(async (client, opts, appId) => {
+        const res = await client.testing.getDetectReport(appId, { versionId: opts.versionId });
+        output(res, () => printKeyValue(res as Record<string, unknown>));
+      }),
+    );
+
+  test
+    .command('open-test <appId>')
+    .description('Update an open test version’s window, install quota, or group bindings')
+    .option('--version-id <id>', 'test version id (must be testing or awaiting-effect)')
+    .option('--start <ms>', 'test start time (epoch ms)', parseIntFlag(0))
+    .option('--end <ms>', 'test end time (epoch ms)', parseIntFlag(0))
+    .option('--install-limit <n>', 'open-test install cap (default 100000)', parseIntFlag(1))
+    .option('--group-ids <ids>', 'test groups to bind (comma-separated, max 1000)')
+    .option('-d, --data <json>', dataHelp('raw open-test payload'))
+    .action(
+      withClient(async (client, opts, appId) => {
+        rejectMixedData(opts, ['versionId', 'start', 'end', 'installLimit', 'groupIds']);
+        const body: UpdateOpenTestBody = opts.data
+          ? (parseData(opts.data) as UpdateOpenTestBody)
+          : {
+              versionId: requireFlag(opts, 'versionId', 'version-id'),
+              startTime: opts.start,
+              endTime: opts.end,
+              publicTestInstallLimit: opts.installLimit,
+              newBindGroupIds: splitList(opts.groupIds),
+            };
+        const res = await client.testing.updateOpenTest(appId, body);
+        output(res, () => success('Open test version updated.'));
+      }),
+    );
+
+  test
+    .command('promote <appId>')
+    .description('Promote the active test version to a full or phased release')
+    .option('--version-id <id>', 'test version id')
+    .option('--type <type>', 'release type', fullPhasedFlag)
+    .option('--release-time <ms>', 'scheduled release time in epoch ms (0 = immediately; full release only)', parseIntFlag(0))
+    .option('--phased-start <ms>', 'phased release start (epoch ms)', parseIntFlag(0))
+    .option('--phased-end <ms>', 'phased release end (epoch ms)', parseIntFlag(0))
+    .option('--phased-percent <n>', 'phased release percentage', parseIntFlag(1, 100))
+    .option('--phased-desc <text>', 'phased release description')
+    .option('-d, --data <json>', dataHelp('raw promote payload (incl. phasedReleaseInfo)'))
+    .option('-y, --yes', 'skip the confirmation prompt')
+    .action(
+      withClient(async (client, opts, appId) => {
+        rejectMixedData(opts, ['versionId', 'type', 'releaseTime', 'phasedStart', 'phasedEnd', 'phasedPercent', 'phasedDesc']);
+        const body: UpdateEffectiveVersionBody = opts.data
+          ? (parseData(opts.data) as UpdateEffectiveVersionBody)
+          : buildPromoteBody(opts);
+        const kind = body.releaseType === 2 ? 'phased' : 'full';
+        await confirmAction(`Promote test version ${body.versionId} of app ${appId} to a ${kind} release?`, opts.yes);
+        const res = await client.testing.updateEffectiveVersion(appId, body);
+        output(res, () => success(`Test version promoted (${kind} release).`));
+      }),
+    );
+
+  // ---- Groups, members & invitation codes ----------------------------------
+  test
+    .command('delete-group <appId>')
+    .description('Delete a test group')
+    .option('--group <groupId>', 'test group id')
+    .option('-d, --data <json>', dataHelp('query params (groupId)'))
+    .option('-y, --yes', 'skip the confirmation prompt')
+    .action(
+      withClient(async (client, opts, appId) => {
+        rejectMixedData(opts, ['group']);
+        const groupId = opts.data
+          ? requireFlag({ groupId: (parseData(opts.data) as { groupId?: unknown }).groupId }, 'groupId', 'groupId in --data')
+          : requireFlag(opts, 'group');
+        await confirmAction(`Delete test group ${groupId} of app ${appId}?`, opts.yes);
+        const res = await client.testing.deleteGroup(appId, { groupId });
+        output(res, () => success('Test group deleted.'));
+      }),
+    );
+
+  test
+    .command('members <appId>')
+    .description('List test group members')
+    .option('--group <groupId>', 'test group id')
+    .option('--account <hwAccount>', 'filter by Huawei account / email / phone')
+    .option('--nick-name <name>', 'filter by member nickname')
+    .option('--add-way <n>', 'how members joined (1=manual, 2=invitation code)', parseIntFlag(1, 2))
+    .option('--order-add <n>', 'sort by join time (1=asc, 2=desc; wins over --order-install)', parseIntFlag(1, 2))
+    .option('--order-install <n>', 'sort by install time (1=asc, 2=desc)', parseIntFlag(1, 2))
+    .option('--page <n>', 'page number (default 1)', parseIntFlag(1))
+    .option('--page-size <n>', 'page size (default 10)', parseIntFlag(1, 100))
+    .option('-d, --data <json>', dataHelp('query params'))
+    .action(
+      withClient(async (client, opts, appId) => {
+        rejectMixedData(opts, ['group', 'account', 'nickName', 'addWay', 'orderAdd', 'orderInstall', 'page', 'pageSize']);
+        const params: ListTestMembersParams = opts.data
+          ? (parseData(opts.data) as unknown as ListTestMembersParams)
+          : {
+              groupId: requireFlag(opts, 'group'),
+              hwAccount: opts.account,
+              nickName: opts.nickName,
+              addWay: opts.addWay,
+              orderByAddTime: opts.orderAdd,
+              orderByInstallTime: opts.orderInstall,
+              current: opts.page,
+              pageSize: opts.pageSize,
+            };
+        const res = await client.testing.listMembers(appId, params);
+        output(res, () => {
+          if (res.groupInfo) printKeyValue(res.groupInfo as Record<string, unknown>);
+          printTable((res.testerInfo ?? []) as Array<Record<string, unknown>>);
+        });
+      }),
+    );
+
+  test
+    .command('add-members <appId>')
+    .description('Add a member to a test group (one per call)')
+    .option('--group <groupId>', 'test group id')
+    .option('--account <hwAccount>', 'Huawei account, email, or phone (<country code>-<number>)')
+    .option('--nick-name <name>', 'member nickname')
+    .option('-d, --data <json>', dataHelp('raw member payload'))
+    .action(
+      withClient(async (client, opts, appId) => {
+        rejectMixedData(opts, ['group', 'account', 'nickName']);
+        const body: AddTestMembersBody = opts.data
+          ? (parseData(opts.data) as AddTestMembersBody)
+          : {
+              groupId: requireFlag(opts, 'group'),
+              hwAccount: requireFlag(opts, 'account'),
+              nickName: opts.nickName,
+            };
+        const res = await client.testing.addMembers(appId, body);
+        output(res, () => success('Member added.'));
+      }),
+    );
+
+  test
+    .command('remove-members <appId>')
+    .description('Remove members from a test group')
+    .option('--group <groupId>', 'test group id')
+    .option('--tester-ids <ids>', 'tester ids to remove (comma-separated, max 100)')
+    .option('-d, --data <json>', dataHelp('raw payload (groupId, deleteTesterIds)'))
+    .option('-y, --yes', 'skip the confirmation prompt')
+    .action(
+      withClient(async (client, opts, appId) => {
+        rejectMixedData(opts, ['group', 'testerIds']);
+        const body: DeleteTestMembersBody = opts.data
+          ? (parseData(opts.data) as DeleteTestMembersBody)
+          : {
+              groupId: requireFlag(opts, 'group'),
+              deleteTesterIds: splitList(opts.testerIds) ?? [],
+            };
+        if (!opts.data && !body.deleteTesterIds.length) {
+          throw new Error('Missing required option --tester-ids (or pass -d/--data instead).');
+        }
+        await confirmAction(`Remove ${body.deleteTesterIds.length} member(s) from group ${body.groupId}?`, opts.yes);
+        const res = await client.testing.deleteMembers(appId, body);
+        output(res, () => success('Member(s) removed.'));
+      }),
+    );
+
+  test
+    .command('notify <appId>')
+    .description('Send test invitation notifications to group members')
+    .option('--group <groupId>', 'test group id')
+    .option('--tester-ids <ids>', 'tester ids to notify (comma-separated, max 10000)')
+    .option('-d, --data <json>', dataHelp('raw payload (groupId, testerIds)'))
+    .action(
+      withClient(async (client, opts, appId) => {
+        rejectMixedData(opts, ['group', 'testerIds']);
+        const body: NotifyTestMembersBody = opts.data
+          ? (parseData(opts.data) as NotifyTestMembersBody)
+          : {
+              groupId: requireFlag(opts, 'group'),
+              testerIds: splitList(opts.testerIds) ?? [],
+            };
+        if (!opts.data && !body.testerIds.length) {
+          throw new Error('Missing required option --tester-ids (or pass -d/--data instead).');
+        }
+        const res = await client.testing.notifyMembers(appId, body);
+        output(res, () => success('Notifications sent.'));
+      }),
+    );
+
+  test
+    .command('invite-code <appId>')
+    .description('Query the invitation code(s) of a test group')
+    .requiredOption('--group <groupId>', 'test group id')
+    .action(
+      withClient(async (client, opts, appId) => {
+        const res = await client.testing.getGroupInvitationCode(appId, { groupId: opts.group });
+        output(res, () => printKeyValue(res as Record<string, unknown>));
+      }),
+    );
+
+  test
+    .command('stop-code <appId>')
+    .description('Stop an invitation code')
+    .option('--code-id <id>', 'invitation code id')
+    .option('-d, --data <json>', dataHelp('raw payload (invitationCodeId)'))
+    .option('-y, --yes', 'skip the confirmation prompt')
+    .action(
+      withClient(async (client, opts, appId) => {
+        rejectMixedData(opts, ['codeId']);
+        const body: StopInvitationCodeBody = opts.data
+          ? (parseData(opts.data) as StopInvitationCodeBody)
+          : { invitationCodeId: requireFlag(opts, 'codeId', 'code-id') };
+        await confirmAction(`Stop invitation code ${body.invitationCodeId} of app ${appId}?`, opts.yes);
+        const res = await client.testing.stopInvitationCode(appId, body);
+        output(res, () => success('Invitation code stopped.'));
+      }),
+    );
+}
+
+/** Build the updateEffectiveVersion body from flags (validated, incl. phased fields). */
+function buildPromoteBody(opts: Record<string, any>): UpdateEffectiveVersionBody {
+  const releaseType = requireParsed(opts, 'type');
+  const anyPhased = ['phasedStart', 'phasedEnd', 'phasedPercent', 'phasedDesc'].some((f) => opts[f] !== undefined);
+  let phasedReleaseInfo: UpdateEffectiveVersionBody['phasedReleaseInfo'];
+  if (anyPhased) {
+    phasedReleaseInfo = {
+      phasedReleaseStartTime: String(requireParsed(opts, 'phasedStart', 'phased-start')),
+      phasedReleaseEndTime: String(requireParsed(opts, 'phasedEnd', 'phased-end')),
+      phasedReleasePercent: String(requireParsed(opts, 'phasedPercent', 'phased-percent')),
+      phasedReleaseDescription: requireFlag(opts, 'phasedDesc', 'phased-desc'),
+    };
+  } else if (releaseType === 2) {
+    throw new Error('A phased release requires --phased-start/--phased-end/--phased-percent/--phased-desc (or -d/--data).');
+  }
+  return {
+    versionId: requireFlag(opts, 'versionId', 'version-id'),
+    releaseType,
+    releaseTime: opts.releaseTime,
+    phasedReleaseInfo,
+  };
 }

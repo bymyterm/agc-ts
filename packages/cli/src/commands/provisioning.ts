@@ -6,7 +6,7 @@ import type {
   ListCertsParams,
   ListProfilesParams,
 } from '@byterm/agc-sdk';
-import { withClient, parseData, parseIntFlag, dataHelp } from '../run';
+import { withClient, parseData, parseIntFlag, dataHelp, splitList, rejectMixedData, requireFlag, requireParsed } from '../run';
 import { confirmAction } from '../confirm';
 import { downloadFile, printSaved } from '../download';
 import { note, output, printKeyValue, printTable, success } from '../output';
@@ -16,37 +16,6 @@ function debugReleaseFlag(value: string): number {
   if (value === 'debug') return 1;
   if (value === 'release') return 2;
   throw new InvalidArgumentError(`must be "debug" or "release" (got "${value}")`);
-}
-
-/** Split a comma-separated flag (`a,b,c`) into a trimmed, non-empty list. */
-function splitList(value?: string): string[] | undefined {
-  if (!value) return undefined;
-  const list = value.split(',').map((s) => s.trim()).filter(Boolean);
-  return list.length ? list : undefined;
-}
-
-/** Typed flags and `--data` are mutually exclusive ways to build the body. */
-function rejectMixedData(opts: Record<string, any>, flags: string[]): void {
-  if (opts.data && flags.some((f) => opts[f] !== undefined)) {
-    throw new Error(`--data cannot be combined with ${flags.map((f) => `--${f}`).join(', ')}.`);
-  }
-}
-
-function requireFlag(opts: Record<string, any>, flag: string, dashed = flag): string {
-  const value = opts[flag];
-  if (value === undefined || value === null || value === '') {
-    throw new Error(`Missing required option --${dashed} (or pass -d/--data instead).`);
-  }
-  return String(value);
-}
-
-/** Like {@link requireFlag} but for flags already parsed to a number. */
-function requireParsed(opts: Record<string, any>, flag: string): number {
-  const value = opts[flag];
-  if (value === undefined || value === null) {
-    throw new Error(`Missing required option --${flag} (or pass -d/--data instead).`);
-  }
-  return Number(value);
 }
 
 export function registerProvisioningCommands(program: Command): void {

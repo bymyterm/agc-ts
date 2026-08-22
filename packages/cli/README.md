@@ -480,9 +480,25 @@ workflow above; the commands here are the individual steps.
 | `test add-package <appId> <file>` | `--distribute-mode <n>`, `--name`, `--cn-mainland` | Upload a package and attach it to the draft version |
 | `test submit <appId> <versionId>` | `-y, --yes` | Submit a test version for review |
 | `test stop <appId>` | `-d, --data <json>` (required), `-y, --yes` | Stop a test version |
+| `test update <appId>` | `--version-id`, `--pkg-id`, `--desc`, `--countries`, `-d, --data` | Update a (non-live) test version |
+| `test delete-version <appId>` | `--version-id`, `-d, --data`, `-y, --yes` | Delete a test version |
+| `test detect-report <appId>` | `--version-id` (required) | Query the listing self-check report |
+| `test open-test <appId>` | `--version-id`, `--start <ms>`, `--end <ms>`, `--install-limit <n>`, `--group-ids a,b`, `-d, --data` | Update an open test's window / quota / group bindings |
+| `test promote <appId>` | `--version-id`, `--type full\|phased`, `--release-time <ms>`, `--phased-start/--phased-end/--phased-percent/--phased-desc`, `-d, --data`, `-y, --yes` | Promote the active test version to a full/phased release |
 | `test groups <appId>` | `-d, --data <json>` | List test groups |
 | `test create-group <appId>` | `-d, --data <json>` (required) | Create a test group |
+| `test delete-group <appId>` | `--group <groupId>`, `-d, --data`, `-y, --yes` | Delete a test group |
+| `test members <appId>` | `--group`, `--account`, `--nick-name`, `--add-way`, `--order-add`, `--order-install`, `--page`, `--page-size`, `-d, --data` | List test group members |
+| `test add-members <appId>` | `--group`, `--account`, `--nick-name`, `-d, --data` | Add a member to a test group (one per call) |
+| `test remove-members <appId>` | `--group`, `--tester-ids a,b`, `-d, --data`, `-y, --yes` | Remove members from a test group |
+| `test notify <appId>` | `--group`, `--tester-ids a,b`, `-d, --data` | Send test invitation notifications |
 | `test invite <appId>` | `-d, --data <json>` (required) | Generate an invitation code |
+| `test invite-code <appId>` | `--group <groupId>` (required) | Query a group's invitation code(s) |
+| `test stop-code <appId>` | `--code-id <id>`, `-d, --data`, `-y, --yes` | Stop an invitation code |
+
+Typed flags and `-d, --data` are mutually exclusive — `--data` is the raw
+escape hatch (its value is sent to the API unchanged). Times are epoch
+milliseconds unless noted.
 
 ```bash
 # Manual, step by step:
