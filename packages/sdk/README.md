@@ -16,7 +16,7 @@ command-line tool.
 npm i @byterm/agc-sdk
 ```
 
-## Authentication (Service Account only)
+## Authentication (Service Account + API Client for PMS)
 
 1. In AGC → **Users and permissions → API key → Connect API → Service Account**,
    create a **developer-level** Service Account and download the
@@ -28,6 +28,13 @@ The SDK signs a **PS256 JWT** (`RSASSA-PSS`, SHA-256) from `key_id`,
 `Authorization: Bearer <jwt>`. Tokens are cached and refreshed automatically
 (1 h lifetime, refreshed ~5 min early). There is **no** separate token-exchange
 step for Service Account auth.
+
+**PMS is the exception**: it rejects Service Account JWTs (401) and requires an
+**API Client** (OAuth2 `client_credentials` exchange against
+`/api/oauth2/v1/token`, ~48 h tokens). The API Client must be **team-level
+(project = N/A)** with an **administrator** role — a project-scoped client gets
+403 on every PMS call. Pass it via `new AgcClient({ credentials, apiClient })`
+or `AgcClient.fromApiClientFile(path)`.
 
 > Keep the credential file secret — never commit it.
 
@@ -54,11 +61,17 @@ the `ret` envelope and throws `AgcApiError` on business failures.
 ## Resource coverage
 
 `agc.publishing`, `agc.provisioning`, `agc.testing`, `agc.reports`,
-`agc.upload`, `agc.domain` — covering the Publishing, Provisioning, Testing,
-Reports, Upload Management and Domain Management API groups. Method names map
+`agc.upload`, `agc.domain`, `agc.pms` — covering the Publishing, Provisioning, Testing,
+Reports, Upload Management, Domain Management and PMS (digital product
+management) API groups. Method names map
 1:1 to AGC endpoints. For anything not yet wrapped, drop to the raw client:
 `agc.http.get(...)` / `.post(...)` etc., which still applies auth and the
 `ret` check.
+
+PMS uses the `{ error: { errorCode, errorMsg } }` envelope instead of `ret`
+(non-zero `errorCode` throws `AgcApiError`) and requires **API Client auth**
+(see Authentication above) — every request carries `Authorization: Bearer
+<access_token>` plus `client_id` (the API Client's id) and `appId` headers.
 
 ## Region sites
 

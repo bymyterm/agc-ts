@@ -7,3 +7,4 @@ dist/
 *.private.json
 agc-credentials.json
 .agc/
+api-client.json

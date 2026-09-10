@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { InvalidArgumentError, type Command } from 'commander';
 import type { AgcClient } from '@byterm/agc-sdk';
-import { createClient, type GlobalOptions } from './config';
+import { createClient, createPmsClient, type GlobalOptions } from './config';
 import { handleError, output, progress, setEnvelope, setJsonMode } from './output';
 import { setMasking } from './mask';
 import { findConfigFile, loadConfigFile } from './load-config';
@@ -47,6 +47,29 @@ export function withClient(handler: Handler) {
     setMasking(globals.mask !== false);
     try {
       const client = createClient(globals);
+      await handler(client, opts, ...positional);
+    } catch (err) {
+      handleError(err);
+    }
+  };
+}
+
+/**
+ * Same wiring as {@link withClient}, but for PMS commands: requires API Client
+ * credentials (PMS rejects Service Account JWTs with 401) and additionally
+ * loads Service Account credentials when present.
+ */
+export function withPmsClient(handler: Handler) {
+  return async (...args: any[]) => {
+    const command = args[args.length - 1];
+    const opts = args[args.length - 2] as Record<string, any>;
+    const positional = args.slice(0, args.length - 2) as string[];
+    const globals = command.optsWithGlobals();
+    setJsonMode(!!globals.json || !!globals.envelope);
+    setEnvelope(!!globals.envelope);
+    setMasking(globals.mask !== false);
+    try {
+      const client = createPmsClient(globals);
       await handler(client, opts, ...positional);
     } catch (err) {
       handleError(err);

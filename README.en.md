@@ -27,7 +27,7 @@ pnpm install
 pnpm build          # builds @byterm/agc-sdk then @byterm/agc-cli
 ```
 
-## Authentication (Service Account only)
+## Authentication (Service Account + API Client for PMS)
 
 1. In AGC → **Users and permissions → API key → Connect API → Service Account**,
    create a **developer-level** Service Account and download the
@@ -40,8 +40,18 @@ The SDK signs a **PS256 JWT** (`RSASSA-PSS`, SHA-256) from `key_id`,
 (1 h lifetime, refreshed ~5 min early). There is **no** separate token-exchange
 step for Service Account auth.
 
+**PMS is the exception**: the PMS gateway rejects Service Account JWTs
+(401 `client token auth failed`) and requires an **API Client** (OAuth2
+`client_credentials` token exchange, ~48 h tokens). Create one in AGC →
+**Users and permissions → API key → Connect API → API Client**. Two hard
+requirements: it must be **team-level (project = N/A)** — a project-scoped
+client gets 403 on every PMS call — and its role must be **administrator**.
+Pass it via `new AgcClient({ credentials, apiClient })` /
+`AgcClient.fromApiClientFile(path)`; the CLI resolves `--api-client` →
+`$AGC_API_CLIENT` → `./api-client.json` → `~/.agc/api-client.json`.
+
 > Keep the credential file secret. The workspace `.gitignore` excludes
-> `*.private.json`, `agc-credentials.json` and `.agc/`.
+> `*.private.json`, `agc-credentials.json`, `api-client.json` and `.agc/`.
 
 ## CLI
 
@@ -129,11 +139,23 @@ the `ret` envelope and throws `AgcApiError` on business failures.
 ### Resource coverage
 
 `agc.publishing`, `agc.provisioning`, `agc.testing`, `agc.reports`,
-`agc.upload`, `agc.domain` — covering the Publishing, Provisioning, Testing,
-Reports, Upload Management and Domain Management API groups. Method names map
+`agc.upload`, `agc.domain`, `agc.pms` — covering the Publishing, Provisioning, Testing,
+Reports, Upload Management, Domain Management and PMS (digital product
+management) API groups. Method names map
 1:1 to AGC endpoints (see each resource in [`packages/sdk/src/resources`](packages/sdk/src/resources)).
 For anything not yet wrapped, drop to the raw client: `agc.http.get(...)` /
 `.post(...)` etc., which still applies auth and the `ret` check.
+
+PMS (`agc.pms`) differs: it **requires API Client auth** — the PMS gateway
+rejects Service Account JWTs with 401, so pass API Client credentials via
+`new AgcClient({ apiClient })` / `AgcClient.fromApiClientFile(...)` and the
+SDK performs the `client_credentials` token exchange (~48 h tokens, refreshed
+~5 min early), sending `Authorization: Bearer <access_token>` + `client_id` +
+`appId` headers. The API Client must be **team-level (project = N/A)** with an
+**administrator** role — a project-scoped client gets 403 on every call. The
+response envelope is `{ error: { errorCode, errorMsg } }` instead of `ret`
+(a non-zero `errorCode` throws `AgcApiError`, including `-2` "partial success"
+on batch calls — the per-item details stay on `err.response`).
 
 ## Region sites
 

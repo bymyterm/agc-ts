@@ -11,6 +11,13 @@ export {
 } from './auth/serviceAccount';
 export type { ServiceAccountCredentials } from './auth/serviceAccount';
 
+export {
+  ApiClientAuth,
+  loadApiClientFromFile,
+  validateApiClientCredentials,
+} from './auth/apiClient';
+export type { ApiClientCredentials, ApiClientAuthOptions } from './auth/apiClient';
+
 export { SITE_DOMAINS, resolveBaseUrl } from './config';
 export type { AgcSite } from './config';
 
@@ -99,3 +106,42 @@ export { UploadResource } from './resources/upload';
 export type { CommonUrlInfo, UploadUrlResponse } from './resources/upload';
 
 export { DomainResource } from './resources/domain';
+
+export { PmsResource, assertPmsError } from './resources/pms';
+export type {
+  PurchaseType,
+  PromotionStrategy,
+  ProductGroupInfo,
+  ProductGroupLevelInfo,
+  ProductLanguageInfo,
+  ProductPriceInfo,
+  DefaultProductPriceInfo,
+  PromotionLanguageInfo,
+  PromotionPriceInfo,
+  PromotionInfo,
+  ProductInfo,
+  ProductImportInfo,
+  ProductPromotionInfo,
+  PmsErrorResult,
+  PmsResponse,
+  CreateGroupResponse,
+  SimpleProductGroupInfo,
+  GroupListResponse,
+  CountryPriceInfo,
+  ProductDetailInfo,
+  ProductResponse,
+  ProductListResponse,
+  ProductImportErrorInfo,
+  BatchProductsResponse,
+  ProductCheckInfo,
+  ProductCheckResponse,
+  CreatePromotionResponse,
+  PromotionIntroductoryInfo,
+  ProductPromotionDetailInfo,
+  PromotionResponse,
+  ProductPromotions,
+  PromotionListResponse,
+  PromotionErrorInfo,
+  BatchPromotionsResponse,
+  AppProductTypesResponse,
+} from './resources/pms';

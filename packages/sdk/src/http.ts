@@ -5,7 +5,8 @@ import type { AgcResponse, QueryParams } from './types';
 export interface HttpClientOptions {
   /** Normalized API base, e.g. `https://connect-api.cloud.huawei.com` (no `/api`, no trailing slash). */
   baseUrl: string;
-  auth: ServiceAccountAuth;
+  /** Service Account auth for the default `Authorization` header; omit for API-Client-only use. */
+  auth?: ServiceAccountAuth;
   /** Request timeout in milliseconds. Default: 60_000. */
   timeoutMs?: number;
   /** Optional hook for logging/inspecting every request. */
@@ -49,6 +50,16 @@ export class HttpClient {
 
   constructor(private readonly opts: HttpClientOptions) {
     this.timeoutMs = opts.timeoutMs ?? 60_000;
+  }
+
+  /**
+   * The Service Account `sub_account` these credentials authenticate as, or
+   * `undefined` when the client was built without Service Account credentials.
+   * API groups documented for API Client auth (e.g. PMS) additionally require
+   * a `client_id` request header.
+   */
+  get clientId(): string | undefined {
+    return this.opts.auth?.subAccount;
   }
 
   /** Perform a request and parse the JSON body, checking the `ret` envelope. */
@@ -122,7 +133,7 @@ export class HttpClient {
     this.opts.onRequest?.({ method, url });
 
     const headers: Record<string, string> = {
-      Authorization: `Bearer ${this.opts.auth.getToken()}`,
+      ...(this.opts.auth ? { Authorization: `Bearer ${this.opts.auth.getToken()}` } : {}),
       Accept: 'application/json',
       ...options.headers,
     };

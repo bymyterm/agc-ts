@@ -15,7 +15,8 @@ and agents.
   - [**Workflows** (`release create`, `test create`)](#workflows) ·
     [`auth`](#auth) · [`app`](#app-publishing) · [`upload`](#upload) ·
     [`key` / `device` / `cert` / `profile` / `create-appid`](#provisioning) ·
-    [`test`](#test-testing) · [`report`](#report-reports) · [`domain`](#domain-domain-management)
+    [`test`](#test-testing) · [`report`](#report-reports) · [`domain`](#domain-domain-management) ·
+    [`pms`](#pms-product-management)
 - [Scripting & agents](#scripting--agents)
 
 ## Install
@@ -43,7 +44,7 @@ pnpm --filter @byterm/agc-cli dev -- app info 123     # runs via ts-node
 
 ## Authentication
 
-The CLI uses **Service Account** auth only. Create a developer-level Service
+Most commands use **Service Account** auth. Create a developer-level Service
 Account in AGC (**Users and permissions → API key → Connect API → Service
 Account**), download its `*.private.json` credential file, and make it findable.
 
@@ -57,8 +58,28 @@ Credentials are resolved in this order (first hit wins):
 The CLI signs a short-lived **PS256 JWT** from the credential file and sends it
 as `Authorization: Bearer …`. Nothing is sent anywhere except the AGC API host.
 
+**`pms` commands are the exception: the PMS gateway rejects Service Account
+JWTs (401 `client token auth failed`) and requires API Client auth** (OAuth2
+`client_credentials` token exchange). Create an API Client in AGC (**Users and
+permissions → API key → Connect API → API Client**). Two hard-won requirements:
+
+- It must be **team-level** — **project = N/A**. A project-scoped client gets
+  403 on every PMS call.
+- Its role must be **administrator** (administrator / account holder / APP
+  administrator / operations per endpoint constraints).
+
+API Client credentials are resolved in this order (first hit wins):
+
+1. `--api-client <path>`
+2. `$AGC_API_CLIENT`
+3. `./api-client.json` (current directory)
+4. `~/.agc/api-client.json`
+
+`pms` commands load only the API Client credentials (plus Service Account ones
+when also present); every other command needs only the Service Account file.
+
 > **Keep the credential file secret.** The repo `.gitignore` excludes
-> `*.private.json`, `agc-credentials.json`, and `.agc/`.
+> `*.private.json`, `agc-credentials.json`, `api-client.json`, and `.agc/`.
 
 Verify your setup:
 
@@ -73,6 +94,7 @@ These apply to every command and may appear before the subcommand:
 | Flag | Description | Default |
 | --- | --- | --- |
 | `-c, --credentials <path>` | Path to the Service Account `*.private.json` file | (see resolution order) |
+| `--api-client <path>` | Path to the API Client credentials JSON (required by `pms` commands) | (see resolution order) |
 | `-s, --site <site>` | Region: `CN` \| `DE` \| `SG` \| `RU`, or an explicit base URL | `CN` |
 | `--json` | Emit JSON instead of formatted tables | off |
 | `--envelope` | Wrap JSON output as `{ ok, data }` / `{ ok, error }` (implies `--json`) | off |
@@ -547,6 +569,77 @@ Business-domain configuration for atomic services (元服务).
 agc domain get -d '{"appId":"1234567890"}'
 agc domain set -d @domain-config.json
 ```
+
+### `pms` (Product Management)
+
+IAP digital-product management for HarmonyOS apps: subscription groups,
+products (consumables, auto-renewing subscriptions, …) and promotions (free
+trials, introductory prices, …). Every command takes the appId (sent as a
+header). **PMS requires API Client credentials** — Service Account JWTs are
+rejected with 401; see [Authentication](#authentication) for the resolution
+order and the team-level (project = N/A) + administrator-role requirements.
+All write commands ask for confirmation (pass `-y` to skip) and
+auto-generate the `requestId` (override with `--request-id`). Complex payloads
+go through `--data` (inline JSON, `@file.json`, or `-` for stdin).
+
+| Command | Options | Description |
+| --- | --- | --- |
+| `pms group create <appId>` | `--name <name>` · `--status <s>` · `-d` · `-y` | Create a subscription group |
+| `pms group update <appId> <groupId>` | `--name <name>` · `-d` · `-y` | Update a subscription group |
+| `pms group list <appId>` | `--page` · `--size` · `--order-by <json>` | List subscription groups |
+| `pms group level <appId> <groupId>` | `-d` (required) · `-y` | Update subscription group levels |
+| `pms product create <appId>` | `-d` (required) · `-y` | Create one product (ProductInfo) |
+| `pms product batch-create <appId>` | `-d '{"products":[…]}'` (required) · `-y` | Batch-create products |
+| `pms product get <appId>` | `--product-no` / `--product-id` · `--country` | Query one product's details |
+| `pms product list <appId>` | `--country` (required) · filters · paging | Query products by conditions |
+| `pms product update <appId>` | `-d` (required) · `-y` | Update one product |
+| `pms product batch-update <appId>` | `-d '{"products":[…]}'` (required) · `-y` | Batch-update products |
+| `pms product activate <appId> <nos...>` | `-y` | Batch-activate (inactive → online) |
+| `pms product deactivate <appId> <nos...>` | `-y` | Batch-deactivate (online → off sale) |
+| `pms product check <appId>` | — | Does the app have any active product? |
+| `pms product review <appId> <ids...>` | `-y` | Submit products for review (≤20 system IDs) |
+| `pms promotion create <appId>` | `-d` (required) · `-y` | Create a promotion |
+| `pms promotion update <appId>` | `-d` (required, needs `promotionId`) · `-y` | Update a promotion |
+| `pms promotion get <appId> <promotionId>` | — | Query one promotion's details |
+| `pms promotion list <appId>` | filters · paging | Query promotions by conditions |
+| `pms promotion activate <appId> <ids...>` | `-y` | Batch-bring promotions online (≤100) |
+| `pms promotion deactivate <appId> <ids...>` | `--immediate-end` · `-y` | Batch-take promotions offline (≤100) |
+| `pms app-types <appId>` | `--purchase-type <types>` (required) | Which product types the app already has |
+
+```bash
+# Create a subscription group, then a monthly auto-renewing subscription in it
+agc pms group create 1234567890 --name vip --yes
+agc pms product create 1234567890 -d @monthly.json --yes
+# Free-trial promotion for a subscription product
+agc pms promotion create 1234567890 -d @trial.json --yes
+# List everything on sale, machine-readable
+agc pms product list 1234567890 --country CN --status active --json
+```
+
+A minimal `monthly.json` (subscription products need `subGroupId`, `subPeriod`
+and `subPeriodUnit`, and `productNo`/`purchaseType` are immutable after
+creation):
+
+```json
+{
+  "productNo": "vip_monthly",
+  "productName": "VIP 月卡",
+  "purchaseType": "auto_subscription",
+  "subGroupId": "<groupId from group create>",
+  "subPeriod": 1,
+  "subPeriodUnit": "M",
+  "currency": "CNY",
+  "country": "CN",
+  "defaultLocale": "zh_CN",
+  "defaultPrice": "1800",
+  "productDesc": "VIP 月度订阅",
+  "salesCountry": ["CN"]
+}
+```
+
+New products must be submitted for review before they take effect:
+`agc pms product review <appId> <productId>` (the system-generated `id` from
+`pms product get`, not your `productNo`).
 
 ---
 

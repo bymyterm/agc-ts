@@ -13,6 +13,7 @@ import { registerReportsCommands } from './commands/reports';
 import { registerUploadCommands } from './commands/upload';
 import { registerDomainCommands } from './commands/domain';
 import { registerKeyCommands } from './commands/key';
+import { registerPmsCommands } from './commands/pms';
 
 const { version } = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as {
   version: string;
@@ -25,6 +26,7 @@ program
   .description('AppGallery Connect API command-line interface (Service Account auth)')
   .version(version)
   .option('-c, --credentials <path>', 'path to the Service Account *.private.json file')
+  .option('--api-client <path>', 'path to the API Client credentials JSON file (required for pms commands)')
   .option('-s, --site <site>', 'region site: CN | DE | SG | RU (or an explicit base URL; default: CN)')
   .option('--json', 'output raw JSON instead of formatted tables')
   .option('--envelope', 'wrap JSON output as { ok, data } / { ok, error } (implies --json)')
@@ -42,6 +44,7 @@ registerReportsCommands(program);
 registerUploadCommands(program);
 registerDomainCommands(program);
 registerKeyCommands(program);
+registerPmsCommands(program);
 
 program.addHelpText(
   'after',
@@ -51,6 +54,14 @@ Credentials are resolved in order:
   2. $AGC_CREDENTIALS
   3. ./agc-credentials.json
   4. ~/.agc/credentials.json
+
+PMS commands instead require API Client credentials (PMS rejects Service
+Account auth), resolved in order:
+  1. --api-client <path>
+  2. $AGC_API_CLIENT
+  3. ./api-client.json
+  4. ~/.agc/api-client.json
+The API Client must be team-level (project = N/A) with an administrator role.
 
 Examples:
   $ agc auth whoami
@@ -62,6 +73,7 @@ Examples:
   $ agc test create 1234567890 ./app.app --submit
   $ agc upload 1234567890 ./app.app
   $ agc report crash 1234567890 --start 2026-01-01 --end 2026-01-08 --json
+  $ agc pms product list 1234567890 --country CN --status active
 `,
 );
 

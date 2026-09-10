@@ -2,10 +2,17 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import pc from 'picocolors';
-import { AgcClient, AgcCredentialsError, loadCredentialsFromFile, type AgcSite } from '@byterm/agc-sdk';
+import {
+  AgcClient,
+  AgcCredentialsError,
+  loadApiClientFromFile,
+  loadCredentialsFromFile,
+  type AgcSite,
+} from '@byterm/agc-sdk';
 
 export interface GlobalOptions {
   credentials?: string;
+  apiClient?: string;
   site?: string;
   json?: boolean;
   envelope?: boolean;
@@ -23,6 +30,16 @@ function credentialCandidates(explicit?: string): string[] {
   return list;
 }
 
+/** Candidate API Client credential locations, in priority order. */
+function apiClientCandidates(explicit?: string): string[] {
+  const list: string[] = [];
+  if (explicit) list.push(explicit);
+  if (process.env.AGC_API_CLIENT) list.push(process.env.AGC_API_CLIENT);
+  list.push(join(process.cwd(), 'api-client.json'));
+  list.push(join(homedir(), '.agc', 'api-client.json'));
+  return list;
+}
+
 /** Resolve the credentials file path, or throw a helpful message. */
 export function resolveCredentialsPath(explicit?: string): string {
   const candidates = credentialCandidates(explicit);
@@ -37,17 +54,48 @@ export function resolveCredentialsPath(explicit?: string): string {
   return found;
 }
 
+/** Resolve the API Client credentials file path, or throw a helpful message. */
+export function resolveApiClientPath(explicit?: string): string {
+  const candidates = apiClientCandidates(explicit);
+  const found = candidates.find((p) => existsSync(p));
+  if (!found) {
+    throw new AgcCredentialsError(
+      'No API Client credentials found. PMS rejects Service Account auth (401) and requires an API Client:\n' +
+        '  --api-client <path>   or   AGC_API_CLIENT=<path>\n' +
+        'Create one in AGC → 用户和权限 → API 密钥 → Connect API → API 客户端.\n' +
+        'It must be TEAM-LEVEL (project = N/A — a project-scoped client gets 403 on every call)\n' +
+        'with an administrator role.\n' +
+        `Searched:\n${candidates.map((c) => `  - ${c}`).join('\n')}`,
+    );
+  }
+  return found;
+}
+
+function clientExtras(opts: GlobalOptions) {
+  return {
+    site: (opts.site as AgcSite | undefined) ?? 'CN',
+    timeoutMs: opts.timeout ? opts.timeout * 1000 : undefined,
+    onRequest: opts.verbose
+      ? (info: { method: string; url: string }) => process.stderr.write(pc.dim(`→ ${info.method} ${info.url}`) + '\n')
+      : undefined,
+  };
+}
+
 /** Build an {@link AgcClient} from resolved global CLI options. */
 export function createClient(opts: GlobalOptions): AgcClient {
   const path = resolveCredentialsPath(opts.credentials);
   const credentials = loadCredentialsFromFile(path);
-  const timeoutMs = opts.timeout ? opts.timeout * 1000 : undefined;
-  return new AgcClient({
-    credentials,
-    site: (opts.site as AgcSite | undefined) ?? 'CN',
-    timeoutMs,
-    onRequest: opts.verbose
-      ? (info) => process.stderr.write(pc.dim(`→ ${info.method} ${info.url}`) + '\n')
-      : undefined,
-  });
+  return new AgcClient({ credentials, ...clientExtras(opts) });
+}
+
+/**
+ * Build an {@link AgcClient} for PMS commands: API Client credentials are
+ * required (PMS rejects Service Account JWTs); Service Account credentials
+ * are also loaded when present so the same client can serve both worlds.
+ */
+export function createPmsClient(opts: GlobalOptions): AgcClient {
+  const apiClient = loadApiClientFromFile(resolveApiClientPath(opts.apiClient));
+  const saPath = credentialCandidates(opts.credentials).find((p) => existsSync(p));
+  const credentials = saPath ? loadCredentialsFromFile(saPath) : undefined;
+  return new AgcClient({ credentials, apiClient, ...clientExtras(opts) });
 }
