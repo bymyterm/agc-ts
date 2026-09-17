@@ -5,6 +5,35 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [0.8.0] - 2026-09-17
+
+### Added
+
+- PMS (IAP product management) API support: `agc pms` with 21 subcommands
+  covering subscription groups, products and promotions CRUD, plus
+  activate/deactivate and review submission. The PMS gateway rejects Service
+  Account JWTs, so the CLI/SDK gained a second auth scheme — **API Client**
+  credentials (OAuth2 `client_credentials` exchange with a cached ~48h access
+  token), resolved independently via `--api-client`, `$AGC_API_CLIENT`,
+  `./api-client.json` or `~/.agc/api-client.json`. The API Client must be
+  team-level (project = N/A) with an administrator role.
+
+### Fixed
+
+- `report crash` / `report freeze` now actually work: the APM metric endpoints
+  accept API Client auth only (Service Account JWTs get 401), so the commands
+  now load API Client credentials (`--api-client`, `$AGC_API_CLIENT`, or
+  `~/.agc/api-client.json`) and send `client_id` + Bearer token. They also
+  send the mandatory `packageName` request header via a new required
+  `--package-name` option (SDK: `getCrashMetric` / `getAppFreezeMetric` now
+  take a single `MetricParams` object with `appId` + `packageName`).
+
+### Removed
+
+- `report crash` / `report freeze`: the `--start-version` / `--end-version`
+  flags (they mapped to body fields the API documents don't have; version
+  filtering is done via `filters.appVersions` in `--data`).
+
 ## [0.7.0] - 2026-08-23
 
 ### Added

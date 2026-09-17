@@ -100,7 +100,7 @@ export type {
 } from './resources/testing';
 
 export { ReportsResource } from './resources/reports';
-export type { MetricQuery } from './resources/reports';
+export type { MetricParams, MetricQuery } from './resources/reports';
 
 export { UploadResource } from './resources/upload';
 export type { CommonUrlInfo, UploadUrlResponse } from './resources/upload';

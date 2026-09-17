@@ -1,4 +1,6 @@
 import { BaseResource } from './base';
+import type { ApiClientAuth } from '../auth/apiClient';
+import type { HttpClient } from '../http';
 import type { AgcResponse } from '../types';
 
 /** Time-window + filter payload shared by the APM metric endpoints. */
@@ -7,8 +9,6 @@ export interface MetricQuery {
   startTime: number;
   /** End time, epoch milliseconds. */
   endTime: number;
-  startVersion?: string;
-  endVersion?: string;
   filters?: {
     fingerprints?: string[];
     appVersions?: string[];
@@ -19,22 +19,52 @@ export interface MetricQuery {
   [key: string]: unknown;
 }
 
+/** APM metric request: the query body plus the mandatory header fields. */
+export interface MetricParams extends MetricQuery {
+  /** App ID — sent as the `appId` request header. */
+  appId: string;
+  /** Package name — sent as the `packageName` request header (mandatory). */
+  packageName: string;
+}
+
 /**
  * Reports API — APM quality metrics (crash / app-freeze) and analytics report
  * files (downloads, install failures, user analysis, distribution, VoC).
  *
- * The APM metric endpoints take `appId` as a request header; the analytics
- * export endpoints take their parameters as query strings.
+ * Auth notes:
+ * - The APM metric endpoints accept **API Client** auth only (OAuth2
+ *   `client_credentials`): `client_id` rides as its own header next to the
+ *   exchanged Bearer token, and both `appId` and `packageName` headers are
+ *   mandatory. Service Account JWTs are rejected with 401. When no
+ *   {@link ApiClientAuth} is configured, requests fall back to the Service
+ *   Account auth of the shared HttpClient (and will fail).
+ * - The analytics export endpoints authenticate with Service Account auth
+ *   like the rest of the Connect API and take their parameters as query
+ *   strings.
  */
 export class ReportsResource extends BaseResource {
+  constructor(http: HttpClient, private readonly apiClientAuth?: ApiClientAuth) {
+    super(http);
+  }
+
   /** POST /apm/api/v1/hap/query/crash/metric — crash metrics for an app. */
-  getCrashMetric(appId: string, query: MetricQuery): Promise<AgcResponse> {
-    return this.http.post('/apm/api/v1/hap/query/crash/metric', { body: query, headers: { appId } });
+  getCrashMetric(params: MetricParams): Promise<AgcResponse> {
+    return this.metricCall('/apm/api/v1/hap/query/crash/metric', params);
   }
 
   /** POST /apm/api/v1/hap/query/app-freeze/metric — app-freeze (ANR) metrics. */
-  getAppFreezeMetric(appId: string, query: MetricQuery): Promise<AgcResponse> {
-    return this.http.post('/apm/api/v1/hap/query/app-freeze/metric', { body: query, headers: { appId } });
+  getAppFreezeMetric(params: MetricParams): Promise<AgcResponse> {
+    return this.metricCall('/apm/api/v1/hap/query/app-freeze/metric', params);
+  }
+
+  private async metricCall(path: string, params: MetricParams): Promise<AgcResponse> {
+    const { appId, packageName, ...body } = params;
+    const headers: Record<string, string> = { appId, packageName };
+    if (this.apiClientAuth) {
+      headers.client_id = this.apiClientAuth.clientId;
+      headers.Authorization = `Bearer ${await this.apiClientAuth.getToken()}`;
+    }
+    return this.http.post(path, { body, headers });
   }
 
   /** POST /report/harmony-report/v1/harmony/analyticsReport/ — metric data for app/service reports. */

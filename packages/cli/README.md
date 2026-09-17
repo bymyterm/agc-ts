@@ -58,10 +58,11 @@ Credentials are resolved in this order (first hit wins):
 The CLI signs a short-lived **PS256 JWT** from the credential file and sends it
 as `Authorization: Bearer …`. Nothing is sent anywhere except the AGC API host.
 
-**`pms` commands are the exception: the PMS gateway rejects Service Account
-JWTs (401 `client token auth failed`) and requires API Client auth** (OAuth2
-`client_credentials` token exchange). Create an API Client in AGC (**Users and
-permissions → API key → Connect API → API Client**). Two hard-won requirements:
+**`pms` commands and `report crash` / `report freeze` are the exception: those
+endpoints reject Service Account JWTs (401 `client token auth failed`) and
+require API Client auth** (OAuth2 `client_credentials` token exchange). Create
+an API Client in AGC (**Users and permissions → API key → Connect API → API
+Client**). Two hard-won requirements:
 
 - It must be **team-level** — **project = N/A**. A project-scoped client gets
   403 on every PMS call.
@@ -75,8 +76,9 @@ API Client credentials are resolved in this order (first hit wins):
 3. `./api-client.json` (current directory)
 4. `~/.agc/api-client.json`
 
-`pms` commands load only the API Client credentials (plus Service Account ones
-when also present); every other command needs only the Service Account file.
+`pms` and the `report crash` / `report freeze` commands load only the API
+Client credentials (plus Service Account ones when also present); every other
+command needs only the Service Account file.
 
 > **Keep the credential file secret.** The repo `.gitignore` excludes
 > `*.private.json`, `agc-credentials.json`, `api-client.json`, and `.agc/`.
@@ -538,8 +540,8 @@ Quality metrics and analytics export files.
 
 | Command | Args / Options | Description |
 | --- | --- | --- |
-| `report crash <appId>` | `--start <t>`, `--end <t>`, `--start-version`, `--end-version`, `-d, --data` | Crash metrics |
-| `report freeze <appId>` | (same as crash) | AppFreeze (ANR) metrics |
+| `report crash <appId>` | `--package-name <name>`, `--start <t>`, `--end <t>`, `-d, --data` | Crash metrics (API Client auth) |
+| `report freeze <appId>` | (same as crash) | AppFreeze (ANR) metrics (API Client auth) |
 | `report analytics` | `-d, --data <json>` (required) | Analytics report metric data |
 | `report export <kind>` | `-d, --data <json>` (required) | Export file URL; `<kind>` = `user` \| `download` \| `install-failed` \| `distribute` \| `voc` |
 
@@ -547,9 +549,20 @@ Quality metrics and analytics export files.
 `2026-01-01` or `2026-01-01T00:00:00Z`), which the CLI converts to epoch ms.
 Add filters via `--data`, e.g. `{"filters":{"appVersions":["26.0.4"]}}`.
 
+The `crash` / `freeze` metric endpoints accept **API Client** auth only
+(Service Account JWTs are rejected with 401) and require both the `appId`
+argument and the `--package-name` header — see
+[Authentication](#authentication). They return aggregate
+metrics per crash type (`JS_ERROR` / `CPP_CRASH` / `OOM` / `PROCESS_KILL`)
+with per-fingerprint summaries (count, affected devices, first/last time,
+version range); stack traces are not exposed by the API. The `analytics` /
+`export` endpoints use Service Account auth like the rest of the CLI.
+
 ```bash
-agc report crash 1234567890 --start 2026-01-01 --end 2026-01-08 --json
-agc report crash 1234567890 --start 2026-01-01 --end 2026-01-08 \
+agc report crash 1234567890 --package-name com.example.app \
+  --start 2026-01-01 --end 2026-01-08 --json
+agc report crash 1234567890 --package-name com.example.app \
+  --start 2026-01-01 --end 2026-01-08 \
   -d '{"filters":{"appVersions":["26.0.4"],"osVersions":["5.0.0"]}}'
 agc report export download -d '{"appId":"1234567890","startDate":"20260101","endDate":"20260108"}'
 ```

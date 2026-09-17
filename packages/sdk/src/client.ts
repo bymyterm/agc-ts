@@ -15,14 +15,16 @@ export interface AgcClientOptions {
   /**
    * Service Account credentials, or use {@link AgcClient.fromFile} to load
    * from disk. Optional only when `apiClient` is given — every resource
-   * except `pms` requires Service Account auth.
+   * except `pms` and the APM metric endpoints of `reports` requires Service
+   * Account auth.
    */
   credentials?: ServiceAccountCredentials;
   /**
-   * API Client (OAuth2 client_credentials) credentials for the PMS resource,
-   * or use {@link AgcClient.fromApiClientFile} to load from disk. PMS rejects
-   * Service Account JWTs with 401; without this, `pms` falls back to Service
-   * Account auth (and will fail).
+   * API Client (OAuth2 client_credentials) credentials for the PMS resource
+   * and the APM crash/app-freeze metric endpoints of `reports`, or use
+   * {@link AgcClient.fromApiClientFile} to load from disk. Those endpoints
+   * reject Service Account JWTs with 401; without this, they fall back to
+   * Service Account auth (and will fail).
    */
   apiClient?: ApiClientCredentials;
   /** Region site (`CN` default) or an explicit base URL. */
@@ -44,7 +46,7 @@ export interface AgcClientOptions {
 export class AgcClient {
   /** Service Account auth — `undefined` when constructed with `apiClient` only. */
   readonly auth?: ServiceAccountAuth;
-  /** API Client auth for the PMS resource — `undefined` when not configured. */
+  /** API Client auth for the PMS and APM metric resources — `undefined` when not configured. */
   readonly apiClientAuth?: ApiClientAuth;
   readonly http: HttpClient;
 
@@ -82,7 +84,7 @@ export class AgcClient {
     this.publishing = new PublishingResource(this.http);
     this.provisioning = new ProvisioningResource(this.http);
     this.testing = new TestingResource(this.http);
-    this.reports = new ReportsResource(this.http);
+    this.reports = new ReportsResource(this.http, this.apiClientAuth);
     this.upload = new UploadResource(this.http);
     this.domain = new DomainResource(this.http);
     this.pms = new PmsResource(this.http, this.apiClientAuth);

@@ -55,9 +55,10 @@ export function withClient(handler: Handler) {
 }
 
 /**
- * Same wiring as {@link withClient}, but for PMS commands: requires API Client
- * credentials (PMS rejects Service Account JWTs with 401) and additionally
- * loads Service Account credentials when present.
+ * Same wiring as {@link withClient}, but for endpoints that reject Service
+ * Account JWTs with 401 (PMS, APM crash/app-freeze metrics): requires API
+ * Client credentials and additionally loads Service Account credentials when
+ * present.
  */
 export function withPmsClient(handler: Handler) {
   return async (...args: any[]) => {

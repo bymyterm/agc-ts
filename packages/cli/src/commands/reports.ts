@@ -1,7 +1,7 @@
 import type { Command } from 'commander';
-import { withClient, parseData, dataHelp } from '../run';
+import { withClient, withPmsClient, parseData, dataHelp } from '../run';
 import { output, printKeyValue } from '../output';
-import type { MetricQuery } from '@byterm/agc-sdk';
+import type { MetricParams } from '@byterm/agc-sdk';
 
 /** Parse a date/epoch string into epoch milliseconds. */
 function toEpochMs(value: string): number {
@@ -17,25 +17,24 @@ export function registerReportsCommands(program: Command): void {
   const metric = (name: 'crash' | 'freeze') =>
     report
       .command(`${name} <appId>`)
-      .description(`Get ${name === 'crash' ? 'Crash' : 'AppFreeze'} metrics for an app`)
+      .description(
+        `Get ${name === 'crash' ? 'Crash' : 'AppFreeze'} metrics for an app (requires API Client credentials)`,
+      )
+      .requiredOption('--package-name <name>', 'app package name (mandatory APM request header)')
       .requiredOption('--start <time>', 'start time (epoch ms or ISO date)')
       .requiredOption('--end <time>', 'end time (epoch ms or ISO date)')
-      .option('--start-version <v>', 'start app version')
-      .option('--end-version <v>', 'end app version')
-      .option('-d, --data <json>', dataHelp('extra body (filters, etc.)'))
+      .option('-d, --data <json>', dataHelp('extra body, e.g. {"filters":{"appVersions":["1.0.0"]}}'))
       .action(
-        withClient(async (client, opts, appId) => {
-          const query: MetricQuery = {
+        withPmsClient(async (client, opts, appId) => {
+          const params: MetricParams = {
+            appId,
+            packageName: opts.packageName,
             startTime: toEpochMs(opts.start),
             endTime: toEpochMs(opts.end),
-            startVersion: opts.startVersion,
-            endVersion: opts.endVersion,
             ...parseData(opts.data),
           };
           const res =
-            name === 'crash'
-              ? await client.reports.getCrashMetric(appId, query)
-              : await client.reports.getAppFreezeMetric(appId, query);
+            name === 'crash' ? await client.reports.getCrashMetric(params) : await client.reports.getAppFreezeMetric(params);
           output(res, () => printKeyValue(res as Record<string, unknown>));
         }),
       );

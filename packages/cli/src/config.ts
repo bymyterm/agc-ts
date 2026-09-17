@@ -60,7 +60,7 @@ export function resolveApiClientPath(explicit?: string): string {
   const found = candidates.find((p) => existsSync(p));
   if (!found) {
     throw new AgcCredentialsError(
-      'No API Client credentials found. PMS rejects Service Account auth (401) and requires an API Client:\n' +
+      'No API Client credentials found. This command requires an API Client (PMS and APM metric endpoints reject Service Account auth with 401):\n' +
         '  --api-client <path>   or   AGC_API_CLIENT=<path>\n' +
         'Create one in AGC → 用户和权限 → API 密钥 → Connect API → API 客户端.\n' +
         'It must be TEAM-LEVEL (project = N/A — a project-scoped client gets 403 on every call)\n' +
