@@ -5,6 +5,26 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [0.8.1] - 2026-09-17
+
+### Added
+
+- Store comments support: `agc comments list / ratings / detail / reply`.
+  `list` filters by time window (capped at the API's 180-day limit), country,
+  star rating, app version, reply state, language and keyword, with
+  pagination; `ratings` shows per-country stats (average, distribution) plus
+  rating-only entries; `detail` shows one review with its reply thread;
+  `reply` publishes a public store reply (confirmation-guarded, `--yes` to
+  skip). All endpoints use API Client auth — this also explains the earlier
+  `205524993 client token auth failed` when calling them with a Service
+  Account JWT. SDK: new `CommentsResource` with typed models (`ReviewInfo`,
+  `AppRating`, `RatingStat`, `ReplyInfo`) and a `rtnCode`-envelope assertion.
+
+### Fixed
+
+- Masking no longer redacts device-model fields (`phoneType` et al.) — only
+  actual phone/contact fields are treated as PII.
+
 ## [0.8.0] - 2026-09-17
 
 ### Added

@@ -7,6 +7,7 @@ import { PublishingResource } from './resources/publishing';
 import { ProvisioningResource } from './resources/provisioning';
 import { TestingResource } from './resources/testing';
 import { ReportsResource } from './resources/reports';
+import { CommentsResource } from './resources/comments';
 import { UploadResource } from './resources/upload';
 import { DomainResource } from './resources/domain';
 import { PmsResource } from './resources/pms';
@@ -20,11 +21,11 @@ export interface AgcClientOptions {
    */
   credentials?: ServiceAccountCredentials;
   /**
-   * API Client (OAuth2 client_credentials) credentials for the PMS resource
-   * and the APM crash/app-freeze metric endpoints of `reports`, or use
-   * {@link AgcClient.fromApiClientFile} to load from disk. Those endpoints
-   * reject Service Account JWTs with 401; without this, they fall back to
-   * Service Account auth (and will fail).
+   * API Client (OAuth2 client_credentials) credentials for the PMS resource,
+   * the APM crash/app-freeze metric endpoints of `reports`, and the
+   * `comments` resource, or use {@link AgcClient.fromApiClientFile} to load
+   * from disk. Those endpoints reject Service Account JWTs; without this,
+   * they fall back to Service Account auth (and will fail).
    */
   apiClient?: ApiClientCredentials;
   /** Region site (`CN` default) or an explicit base URL. */
@@ -54,6 +55,7 @@ export class AgcClient {
   readonly provisioning: ProvisioningResource;
   readonly testing: TestingResource;
   readonly reports: ReportsResource;
+  readonly comments: CommentsResource;
   readonly upload: UploadResource;
   readonly domain: DomainResource;
   readonly pms: PmsResource;
@@ -85,6 +87,7 @@ export class AgcClient {
     this.provisioning = new ProvisioningResource(this.http);
     this.testing = new TestingResource(this.http);
     this.reports = new ReportsResource(this.http, this.apiClientAuth);
+    this.comments = new CommentsResource(this.http, this.apiClientAuth);
     this.upload = new UploadResource(this.http);
     this.domain = new DomainResource(this.http);
     this.pms = new PmsResource(this.http, this.apiClientAuth);

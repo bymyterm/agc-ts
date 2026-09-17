@@ -22,7 +22,7 @@ const SECRET_KEY =
 
 /** Keys whose values are PII — partially redacted (a short hint is kept). */
 const PII_KEY =
-  /(e?mail|phone|mobile|(^|_)tel$|qq|account|id_?number|entity_?name|developer_?name|review_?name|user_?name|real_?name|contact|id_?card|passport|license)/i;
+  /(e?mail|phone(?!_?(type|model|os))|mobile|(^|_)tel$|qq|account|id_?number|entity_?name|developer_?name|review_?name|user_?name|real_?name|contact|id_?card|passport|license)/i;
 
 /** Placeholder for a fully redacted value (fixed length — no size hint). */
 const REDACTED = '••••••';

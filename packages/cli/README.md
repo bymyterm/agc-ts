@@ -15,7 +15,7 @@ and agents.
   - [**Workflows** (`release create`, `test create`)](#workflows) ·
     [`auth`](#auth) · [`app`](#app-publishing) · [`upload`](#upload) ·
     [`key` / `device` / `cert` / `profile` / `create-appid`](#provisioning) ·
-    [`test`](#test-testing) · [`report`](#report-reports) · [`domain`](#domain-domain-management) ·
+    [`test`](#test-testing) · [`report`](#report-reports) · [`comments`](#comments-store-reviews--ratings) · [`domain`](#domain-domain-management) ·
     [`pms`](#pms-product-management)
 - [Scripting & agents](#scripting--agents)
 
@@ -58,9 +58,9 @@ Credentials are resolved in this order (first hit wins):
 The CLI signs a short-lived **PS256 JWT** from the credential file and sends it
 as `Authorization: Bearer …`. Nothing is sent anywhere except the AGC API host.
 
-**`pms` commands and `report crash` / `report freeze` are the exception: those
-endpoints reject Service Account JWTs (401 `client token auth failed`) and
-require API Client auth** (OAuth2 `client_credentials` token exchange). Create
+**`pms` and `comments` commands and `report crash` / `report freeze` are the
+exception: those endpoints reject Service Account JWTs (401
+`client token auth failed`) and require API Client auth** (OAuth2 `client_credentials` token exchange). Create
 an API Client in AGC (**Users and permissions → API key → Connect API → API
 Client**). Two hard-won requirements:
 
@@ -76,9 +76,9 @@ API Client credentials are resolved in this order (first hit wins):
 3. `./api-client.json` (current directory)
 4. `~/.agc/api-client.json`
 
-`pms` and the `report crash` / `report freeze` commands load only the API
-Client credentials (plus Service Account ones when also present); every other
-command needs only the Service Account file.
+`pms`, `comments` and the `report crash` / `report freeze` commands load only
+the API Client credentials (plus Service Account ones when also present);
+every other command needs only the Service Account file.
 
 > **Keep the credential file secret.** The repo `.gitignore` excludes
 > `*.private.json`, `agc-credentials.json`, `api-client.json`, and `.agc/`.
@@ -565,6 +565,34 @@ agc report crash 1234567890 --package-name com.example.app \
   --start 2026-01-01 --end 2026-01-08 \
   -d '{"filters":{"appVersions":["26.0.4"],"osVersions":["5.0.0"]}}'
 agc report export download -d '{"appId":"1234567890","startDate":"20260101","endDate":"20260108"}'
+```
+
+### `comments` (Store reviews & ratings)
+
+Query store reviews and rating stats, and reply to reviews. All endpoints
+require **API Client** auth (Service Account JWTs are rejected with
+`205524993 client token auth failed`) — see [Authentication](#authentication).
+The caller role must be the account holder or a team member granted
+管理评论 / 查看评论.
+
+| Command | Args / Options | Description |
+| --- | --- | --- |
+| `comments list <appId>` | `--countries` (default `CN`), `--start`, `--end`, `--keyword`, `--ratings`, `--versions`, `--reply-states`, `--langs`, `--sort`, `--page`, `--limit`, `-d, --data` | List store reviews |
+| `comments ratings <appId>` | `--countries`, `--start`, `--end`, `--page`, `--limit` | Rating stats per country + rating-only entries |
+| `comments detail <reviewId>` | `--app-id` (required) | Single review detail, incl. reply thread |
+| `comments reply <reviewId>` | `--app-id`, `--country`, `--lang`, `--content`, `--to-reply-id`, `-d, --data`, `-y, --yes` | Publish a public reply (confirm-guarded) |
+
+`--start` / `--end` accept epoch **milliseconds** or an ISO date and default
+to the last ~180 days; the API caps any query window at **180 days**
+(error `50010034` beyond that). `--reply-states`: `0` unanswered, `1`
+answered, `6` user follow-up, `3` follow-up answered.
+
+```bash
+agc comments list 1234567890 --limit 20
+agc comments list 1234567890 --ratings 1,2 --reply-states 0   # bad reviews, unanswered
+agc comments ratings 1234567890 --countries CN
+agc comments reply 3211... --app-id 1234567890 --country CN --lang zh \
+  --content "感谢反馈，已修复，敬请期待下个版本！"
 ```
 
 ### `domain` (Domain Management)

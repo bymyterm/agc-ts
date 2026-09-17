@@ -14,6 +14,7 @@ import { registerUploadCommands } from './commands/upload';
 import { registerDomainCommands } from './commands/domain';
 import { registerKeyCommands } from './commands/key';
 import { registerPmsCommands } from './commands/pms';
+import { registerCommentsCommands } from './commands/comments';
 
 const { version } = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as {
   version: string;
@@ -45,6 +46,7 @@ registerUploadCommands(program);
 registerDomainCommands(program);
 registerKeyCommands(program);
 registerPmsCommands(program);
+registerCommentsCommands(program);
 
 program.addHelpText(
   'after',

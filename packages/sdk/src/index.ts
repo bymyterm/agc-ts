@@ -102,6 +102,19 @@ export type {
 export { ReportsResource } from './resources/reports';
 export type { MetricParams, MetricQuery } from './resources/reports';
 
+export { CommentsResource, assertRtnCode } from './resources/comments';
+export type {
+  ReviewInfo,
+  AppRating,
+  RatingStat,
+  ReplyInfo,
+  ListReviewsQuery,
+  CommentsResponse,
+  ReviewDetailResponse,
+  RatingsResponse,
+  ReplyToReviewBody,
+} from './resources/comments';
+
 export { UploadResource } from './resources/upload';
 export type { CommonUrlInfo, UploadUrlResponse } from './resources/upload';
 
