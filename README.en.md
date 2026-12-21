@@ -139,8 +139,8 @@ the `ret` envelope and throws `AgcApiError` on business failures.
 ### Resource coverage
 
 `agc.publishing`, `agc.provisioning`, `agc.testing`, `agc.reports`,
-`agc.upload`, `agc.domain`, `agc.pms` — covering the Publishing, Provisioning, Testing,
-Reports, Upload Management, Domain Management and PMS (digital product
+`agc.comments`, `agc.upload`, `agc.domain`, `agc.pms` — covering the Publishing, Provisioning, Testing,
+Reports, Comments (reviews & ratings), Upload Management, Domain Management and PMS (digital product
 management) API groups. Method names map
 1:1 to AGC endpoints (see each resource in [`packages/sdk/src/resources`](packages/sdk/src/resources)).
 For anything not yet wrapped, drop to the raw client: `agc.http.get(...)` /

@@ -53,10 +53,13 @@ export class HttpClient {
   }
 
   /**
-   * The Service Account `sub_account` these credentials authenticate as, or
-   * `undefined` when the client was built without Service Account credentials.
-   * API groups documented for API Client auth (e.g. PMS) additionally require
-   * a `client_id` request header.
+   * The Service Account's `sub_account`, or `undefined` when the client was
+   * built without Service Account credentials.
+   *
+   * Note: this is NOT an API Client `client_id`. Resources that need a
+   * `client_id` header (PMS, APM metrics, comments) should take it from
+   * `ApiClientAuth.clientId`; PMS falls back to this value only when no API
+   * Client is configured, and the gateway will then reject the request.
    */
   get clientId(): string | undefined {
     return this.opts.auth?.subAccount;

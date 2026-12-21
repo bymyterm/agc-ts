@@ -132,8 +132,8 @@ await agc.publishing.submitPublish({ appId: '1234567890' });
 ### 资源覆盖
 
 `agc.publishing`、`agc.provisioning`、`agc.testing`、`agc.reports`、
-`agc.upload`、`agc.domain`、`agc.pms` —— 覆盖 Publishing、Provisioning、Testing、
-Reports、Upload Management、Domain Management 与 PMS（数字商品管理）各 API 分组。方法名与 AGC
+`agc.comments`、`agc.upload`、`agc.domain`、`agc.pms` —— 覆盖 Publishing、Provisioning、Testing、
+Reports、Comments（评论与评分）、Upload Management、Domain Management 与 PMS（数字商品管理）各 API 分组。方法名与 AGC
 接口一一对应（见 [`packages/sdk/src/resources`](packages/sdk/src/resources)
 中的各个资源）。尚未封装的接口可直接使用底层客户端：`agc.http.get(...)` /
 `.post(...)` 等，同样会自动附加认证并检查 `ret`。
