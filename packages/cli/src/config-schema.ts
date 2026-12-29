@@ -129,6 +129,8 @@ export interface ReleaseConfig {
   materials?: ReleaseMaterials;
   /** Scheduled release time, UTC `yyyy-MM-ddTHH:mm:ssZZ`. Omit to release on approval. */
   releaseTime?: string;
+  /** Release in phases over 7 days; the value is the phased-release description (max 500 characters). */
+  phased?: string;
   /** Extra fields merged into the submit request body. */
   submitBody?: Record<string, unknown>;
   /** Submit for review at the end. Default `false` (prepare only). */

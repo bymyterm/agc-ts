@@ -189,3 +189,11 @@ export function withConfig<C extends { site?: string }, S>(
     }
   };
 }
+
+/** Parse a date/epoch string into epoch milliseconds. */
+export function toEpochMs(value: string): number {
+  if (/^\d+$/.test(value)) return Number(value);
+  const t = Date.parse(value);
+  if (Number.isNaN(t)) throw new Error(`Invalid time value: ${value}`);
+  return t;
+}

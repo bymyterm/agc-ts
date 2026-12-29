@@ -1,7 +1,7 @@
 import { BaseResource } from './base';
 import type { ApiClientAuth } from '../auth/apiClient';
 import type { HttpClient } from '../http';
-import type { AgcResponse } from '../types';
+import type { AgcResponse, QueryParams } from '../types';
 
 /** Time-window + filter payload shared by the APM metric endpoints. */
 export interface MetricQuery {
@@ -39,8 +39,8 @@ export interface MetricParams extends MetricQuery {
  *   {@link ApiClientAuth} is configured, requests fall back to the Service
  *   Account auth of the shared HttpClient (and will fail).
  * - The analytics export endpoints authenticate with Service Account auth
- *   like the rest of the Connect API and take their parameters as query
- *   strings.
+ *   like the rest of the Connect API and carry the app id both in the path and
+ *   as an `appId` header. Export dates are `YYYYMMDD`.
  */
 export class ReportsResource extends BaseResource {
   constructor(http: HttpClient, private readonly apiClientAuth?: ApiClientAuth) {
@@ -67,33 +67,33 @@ export class ReportsResource extends BaseResource {
     return this.http.post(path, { body, headers });
   }
 
-  /** POST /report/harmony-report/v1/harmony/analyticsReport/ — metric data for app/service reports. */
-  getAnalyticsReport(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/report/harmony-report/v1/harmony/analyticsReport/', { body });
+  /** POST /report/harmony-report/v1/harmony/analyticsReport/{appId} — metric data for app/service reports. */
+  getAnalyticsReport(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
+    return this.http.post(`/report/harmony-report/v1/harmony/analyticsReport/${encodeURIComponent(appId)}`, { body, headers: { appId } });
   }
 
-  /** GET /report/harmony-report/v1/harmony/userAnalysisExport/ — user-analysis report file. */
-  getUserAnalysisExport(query: Record<string, string | number>): Promise<AgcResponse> {
-    return this.http.get('/report/harmony-report/v1/harmony/userAnalysisExport/', { query });
+  /** GET /report/harmony-report/v1/harmony/userAnalysisExport/{appId} — user-analysis report file. */
+  getUserAnalysisExport(appId: string, query: QueryParams): Promise<AgcResponse> {
+    return this.http.get(`/report/harmony-report/v1/harmony/userAnalysisExport/${encodeURIComponent(appId)}`, { query, headers: { appId } });
   }
 
-  /** GET /report/harmony-report/v1/harmony/appDownloadAnalysisExport/ — download/install report file. */
-  getAppDownloadExport(query: Record<string, string | number>): Promise<AgcResponse> {
-    return this.http.get('/report/harmony-report/v1/harmony/appDownloadAnalysisExport/', { query });
+  /** GET /report/harmony-report/v1/harmony/appDownloadAnalysisExport/{appId} — download/install report file. */
+  getAppDownloadExport(appId: string, query: QueryParams): Promise<AgcResponse> {
+    return this.http.get(`/report/harmony-report/v1/harmony/appDownloadAnalysisExport/${encodeURIComponent(appId)}`, { query, headers: { appId } });
   }
 
-  /** GET /report/harmony-report/v1/harmony/installFailedAnalysisExport/ — install-failure report file. */
-  getInstallFailedExport(query: Record<string, string | number>): Promise<AgcResponse> {
-    return this.http.get('/report/harmony-report/v1/harmony/installFailedAnalysisExport/', { query });
+  /** GET /report/harmony-report/v1/harmony/installFailedAnalysisExport/{appId} — install-failure report file. */
+  getInstallFailedExport(appId: string, query: QueryParams): Promise<AgcResponse> {
+    return this.http.get(`/report/harmony-report/v1/harmony/installFailedAnalysisExport/${encodeURIComponent(appId)}`, { query, headers: { appId } });
   }
 
-  /** GET /report/harmony-report/v1/fa/distributeAnalysisExport/ — atomic-service distribution report file. */
-  getDistributeExport(query: Record<string, string | number>): Promise<AgcResponse> {
-    return this.http.get('/report/harmony-report/v1/fa/distributeAnalysisExport/', { query });
+  /** GET /report/harmony-report/v1/fa/distributeAnalysisExport/{appId} — atomic-service distribution report file. */
+  getDistributeExport(appId: string, query: QueryParams): Promise<AgcResponse> {
+    return this.http.get(`/report/harmony-report/v1/fa/distributeAnalysisExport/${encodeURIComponent(appId)}`, { query, headers: { appId } });
   }
 
-  /** GET /report/harmony-report/v1/harmony/voc-report/ — app VoC (voice-of-customer) details. */
-  getVocReport(query: Record<string, string | number>): Promise<AgcResponse> {
-    return this.http.get('/report/harmony-report/v1/harmony/voc-report/', { query });
+  /** GET /report/harmony-report/v1/harmony/voc-report/{appId} — app VoC (voice-of-customer) details. */
+  getVocReport(appId: string, query: QueryParams): Promise<AgcResponse> {
+    return this.http.get(`/report/harmony-report/v1/harmony/voc-report/${encodeURIComponent(appId)}`, { query, headers: { appId } });
   }
 }

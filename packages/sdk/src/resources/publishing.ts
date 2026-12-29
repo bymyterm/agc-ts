@@ -150,15 +150,24 @@ export class PublishingResource extends BaseResource {
     return this.http.put('/publish/v2/on-shelf-time', { query: { appId }, body });
   }
 
-  /** PUT /publish/v2/version/phased-release — update phased (staged) release (appId header). */
-  updatePhasedRelease(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
+  /** PUT /publish/v2/version/phased-release — pause, resume, speed up or complete a phased release (appId header). */
+  updatePhasedRelease(appId: string, body: UpdatePhasedReleaseBody): Promise<AgcResponse> {
     return this.http.put('/publish/v2/version/phased-release', { body, headers: { appId } });
   }
 
   // ---- Release lifecycle --------------------------------------------------
 
   /** POST /publish/v3/app-submit — submit the app for review/publishing. */
-  submitPublish(params: { appId: string; releaseTime?: string } & Record<string, unknown>): Promise<AgcResponse> {
+  submitPublish(
+    params: {
+      appId: string;
+      releaseTime?: string;
+      /** 0 = full release (default), 3 = phased release over 7 days. */
+      releasePhase?: number;
+      /** Required when `releasePhase` is 3. */
+      phasedReleaseDescription?: string;
+    } & Record<string, unknown>,
+  ): Promise<AgcResponse> {
     const { appId, ...body } = params;
     return this.http.post('/publish/v3/app-submit', { query: { appId }, body });
   }
@@ -177,48 +186,64 @@ export class PublishingResource extends BaseResource {
   }
 
   /** POST /publish/v2/app-age-rating — apply an age rating from questionnaire feedback. */
-  applyAgeRating(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v2/app-age-rating', { query: { appId }, body });
+  applyAgeRating(
+    appId: string,
+    body: Record<string, unknown>,
+    params: { releaseType?: number; releasePhase?: number } = {},
+  ): Promise<AgcResponse> {
+    return this.http.post('/publish/v2/app-age-rating', { query: { ...params }, body, headers: { appId } });
   }
 
   // ---- Agreements ---------------------------------------------------------
 
   /** POST /publish/v2/agreement/list — list user or privacy-policy agreements. */
-  listAgreements(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v2/agreement/list', { body });
+  listAgreements(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
+    return this.http.post('/publish/v2/agreement/list', { body, headers: { appId } });
   }
 
   /** POST /publish/v2/agreement — create an agreement. */
-  createAgreement(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v2/agreement', { body });
+  createAgreement(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
+    return this.http.post('/publish/v2/agreement', { body, headers: { appId } });
   }
 
   /** PUT /publish/v2/agreement — update an agreement. */
-  updateAgreement(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.put('/publish/v2/agreement', { body });
+  updateAgreement(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
+    return this.http.put('/publish/v2/agreement', { body, headers: { appId } });
   }
 
   /** PUT /publish/v2/agreement/submit — submit a privacy-policy agreement. */
-  submitAgreement(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.put('/publish/v2/agreement/submit', { body });
+  submitAgreement(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
+    return this.http.put('/publish/v2/agreement/submit', { body, headers: { appId } });
   }
 
   // ---- Qualification review ----------------------------------------------
 
   /** GET /publish/v2/qualification-review-task — query a qualification review task. */
-  getQualificationTask(query: Record<string, string>): Promise<AgcResponse> {
-    return this.http.get('/publish/v2/qualification-review-task', { query });
+  getQualificationTask(appId: string, params: { tagIds: string }): Promise<AgcResponse> {
+    return this.http.get('/publish/v2/qualification-review-task', { query: { ...params }, headers: { appId } });
   }
 
   /** POST /publish/v2/qualification-review-task — submit a qualification review task. */
-  submitQualificationTask(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v2/qualification-review-task', { body });
+  submitQualificationTask(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
+    return this.http.post('/publish/v2/qualification-review-task', { body, headers: { appId } });
   }
 
-  /** GET /publish/v1/app-voc/version-voc → open issue tickets for the app version. */
-  listVersionVocs(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v1/app-voc/version-voc', { body });
+  /** POST /publish/v1/app-voc/version-voc — open issue tickets for the app version. */
+  listVersionVocs(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
+    return this.http.post('/publish/v1/app-voc/version-voc', { body, headers: { appId } });
   }
+}
+
+/** Body for `updatePhasedRelease`. */
+export interface UpdatePhasedReleaseBody {
+  versionId: string;
+  /** 3 = stay phased, 4 = turn into a full release. */
+  releasePhase?: number;
+  state?: 'SUSPEND' | 'RELEASE';
+  description?: string;
+  /** Jump to day 2–7 of the rollout: 2%, 5%, 10%, 20%, 50%, 100% of users. */
+  phaseDay?: number;
+  [key: string]: unknown;
 }
 
 // ---- Response types (partial; full models documented in the API reference) --

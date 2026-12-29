@@ -15,9 +15,9 @@ import type {
   UpdateOpenTestBody,
   UpdateTestVersionBody,
 } from '@byterm/agc-sdk';
-import { withClient, parseData, parseIntFlag, dataHelp, withConfig, splitList, rejectMixedData, requireFlag, requireParsed } from '../run';
+import { withClient, parseData, parseIntFlag, dataHelp, withConfig, splitList, rejectMixedData, requireFlag, requireParsed, toEpochMs } from '../run';
 import { confirmAction } from '../confirm';
-import { output, printKeyValue, printTable, progress, success } from '../output';
+import { note, output, printKeyValue, printTable, progress, success } from '../output';
 import { runTest, type TestSummary } from '../workflows';
 import { registerValidateCommand } from './validate';
 import type { TestConfig } from '../config-schema';
@@ -501,6 +501,75 @@ export function registerTestingCommands(program: Command): void {
         await confirmAction(`Stop invitation code ${body.invitationCodeId} of app ${appId}?`, opts.yes);
         const res = await client.testing.stopInvitationCode(appId, body);
         output(res, () => success('Invitation code stopped.'));
+      }),
+    );
+
+  // ---- Tester feedback -------------------------------------------------------
+  test
+    .command('feedback <appId>')
+    .description('List tester feedback (last year by default)')
+    .option('--start <time>', 'start time (epoch ms or ISO date)')
+    .option('--end <time>', 'end time (epoch ms or ISO date)')
+    .option('--versions <list>', 'filter by app version (comma-separated)')
+    .option('--models <list>', 'filter by device model (comma-separated)')
+    .option('--page <n>', 'page number', parseIntFlag(1))
+    .option('--page-size <n>', 'page size', parseIntFlag(1))
+    .option('-d, --data <json>', dataHelp('extra filters (deviceVersions, machineTypes)'))
+    .action(
+      withClient(async (client, opts, appId) => {
+        const res = await client.testing.listFeedback(appId, {
+          startTime: opts.start && toEpochMs(opts.start),
+          endTime: opts.end && toEpochMs(opts.end),
+          appVersions: splitList(opts.versions),
+          models: splitList(opts.models),
+          currentPage: opts.page,
+          pageSize: opts.pageSize,
+          ...parseData(opts.data),
+        });
+        output(res, () => {
+          printTable(
+            (res.feedbackInfos ?? []).map((f) => ({
+              ...f,
+              createTime: f.createTime ? new Date(f.createTime).toISOString() : undefined,
+            })),
+            [
+              { key: 'problemId' },
+              { key: 'testerId' },
+              { key: 'createTime' },
+              { key: 'appVersion' },
+              { key: 'model' },
+              { key: 'problemDesc' },
+            ],
+          );
+          if (res.pageInfo) note(`page ${res.pageInfo.current}/${res.pageInfo.totalPage}, ${res.pageInfo.totalRecord} total`);
+        });
+      }),
+    );
+
+  test
+    .command('feedback-filters <appId>')
+    .description('List the versions, models and devices tester feedback can be filtered by')
+    .action(
+      withClient(async (client, _opts, appId) => {
+        const res = await client.testing.listFeedbackFilters(appId);
+        output(res, () => printTable((res.dimensionData ?? []) as Array<Record<string, unknown>>));
+      }),
+    );
+
+  test
+    .command('delete-feedback <appId> <problemId> <testerId>')
+    .description('Delete a piece of tester feedback')
+    .option('--remove-tester', 'also remove the tester who sent it')
+    .option('-y, --yes', 'skip the confirmation prompt')
+    .action(
+      withClient(async (client, opts, appId, problemId, testerId) => {
+        const extra = opts.removeTester ? ` and remove tester ${testerId}` : '';
+        await confirmAction(`Delete feedback ${problemId} of app ${appId}${extra}?`, opts.yes);
+        const res = await client.testing.deleteFeedback(appId, {
+          delFeedBackInfos: [{ problemId, testerId }],
+          deleteMode: opts.removeTester ? 2 : 1,
+        });
+        output(res, () => success('Feedback deleted.'));
       }),
     );
 }

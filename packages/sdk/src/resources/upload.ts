@@ -41,18 +41,25 @@ export class UploadResource extends BaseResource {
   }
 
   /** POST /publish/v2/upload/multipart/init — initialize a multipart upload. */
-  initMultipart(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v2/upload/multipart/init', { body });
+  initMultipart(query: {
+    appId: string;
+    fileName: string;
+    contentType?: string;
+    /** 1 = full release, 6 = HarmonyOS test. */
+    releaseType?: number;
+    chineseMainlandFlag?: number;
+  }): Promise<AgcResponse> {
+    return this.http.post('/publish/v2/upload/multipart/init', { query });
   }
 
   /** POST /publish/v2/upload/multipart/parts — get upload URLs for individual parts. */
-  getMultipartUrls(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v2/upload/multipart/parts', { body });
+  getMultipartUrls(upload: { objectId: string; nspUploadId: string }, body: Record<string, unknown>): Promise<AgcResponse> {
+    return this.http.post('/publish/v2/upload/multipart/parts', { query: { ...upload }, body });
   }
 
   /** POST /publish/v2/upload/multipart/compose — merge uploaded parts. */
-  composeMultipart(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v2/upload/multipart/compose', { body });
+  composeMultipart(upload: { objectId: string; nspUploadId: string }, body: Record<string, unknown>): Promise<AgcResponse> {
+    return this.http.post('/publish/v2/upload/multipart/compose', { query: { ...upload }, body });
   }
 
   /**

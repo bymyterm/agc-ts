@@ -14,11 +14,24 @@ include breaking changes.
   `--no-notify`, `--no-self-check`, `--countries`, `--install-limit`, and the
   compile-wait flags, with matching `.agc/test.*` keys. Settings are validated
   before the first API call, and by `agc test validate`.
+- Phased releases: `--phased <description>` on `agc app submit` and
+  `agc release create / run` (config key `phased`), and `agc app phased` to
+  pause, resume, speed up or complete one.
+- Tester feedback: `agc test feedback / feedback-filters / delete-feedback`,
+  and SDK `testing.listFeedback` / `listFeedbackFilters` / `deleteFeedback`.
 
 ### Changed
 
 - The test workflow requires a description (`--desc` / `desc`), as AGC does, and
   defaults to an invitation test.
+- **Breaking (CLI):** `report analytics`, `report export` and all `domain`
+  commands take `<appId>` as an argument; `domain get / set` require
+  `--category server|business`.
+- **Breaking (SDK):** `appId` is now the first argument of the analytics
+  `reports` methods, all `domain` methods, and the agreement, qualification,
+  VoC, fingerprint and ACL methods. `addFingerprint` / `deleteFingerprint` are
+  now `addFingerprints` / `deleteFingerprints`; `getVerifyFile` returns the
+  file's text; the multipart upload methods take their query parameters.
 
 ### Fixed
 
@@ -27,6 +40,12 @@ include breaking changes.
   had no package when submitted.
 - Test group and invitation-code calls now fail on a non-zero `rtnCode` instead
   of reporting success.
+- The calls listed as breaking above did not send the app id (or, for
+  multipart uploads, the upload ids) where the AGC docs require it.
+  `applyAgeRating` now sends `appId` as a header instead of a query parameter.
+- `app versions` and `app info --release-type 6` label test versions with test
+  states (state 0 is "testing", not "released"), and all documented states now
+  have labels.
 
 ## [0.8.1] - 2026-09-17
 

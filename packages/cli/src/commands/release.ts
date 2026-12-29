@@ -19,6 +19,7 @@ export function registerReleaseCommands(program: Command): void {
     .option('--submit', 'force submit for review (overrides the config)')
     .option('--skip-submit', 'force NOT submitting (overrides the config)')
     .option('--release-time <t>', 'override the scheduled release time')
+    .option('--phased <description>', 'release in phases over 7 days (overrides the config)')
     .option('--no-wait', 'do not wait for package compilation (overrides the config)')
     .option('--poll-interval <s>', 'seconds between compile-status polls (overrides the config)', parseIntFlag(1))
     .option('--wait-timeout <s>', 'max seconds to wait for compilation (overrides the config)', parseIntFlag(1))
@@ -30,6 +31,7 @@ export function registerReleaseCommands(program: Command): void {
           ...cfg,
           submit: opts.submit ? true : opts.skipSubmit ? false : cfg.submit,
           releaseTime: opts.releaseTime ?? cfg.releaseTime,
+          phased: opts.phased ?? cfg.phased,
           compile: {
             ...cfg.compile,
             ...(opts.wait === false ? { wait: false } : {}),
@@ -53,6 +55,7 @@ export function registerReleaseCommands(program: Command): void {
     .option('--name <fileName>', 'override the uploaded file name')
     .option('--cn-mainland <n>', 'chineseMainlandFlag (0=no, 1=yes)', parseIntFlag(0, 1))
     .option('--release-time <t>', 'scheduled release time (UTC, yyyy-MM-ddTHH:mm:ssZZ)')
+    .option('--phased <description>', 'release in phases over 7 days, with a description (max 500 characters)')
     .option('--no-wait', 'do not wait for package compilation')
     .option('--poll-interval <s>', 'seconds between compile-status polls', parseIntFlag(1), 15)
     .option('--wait-timeout <s>', 'max seconds to wait for compilation', parseIntFlag(1), 600)
@@ -73,6 +76,7 @@ export function registerReleaseCommands(program: Command): void {
           notes,
           notesLang: opts.notesLang,
           releaseTime: opts.releaseTime,
+          phased: opts.phased,
           submit: !!opts.submit,
           submitBody: opts.data ? parseData(opts.data) : undefined,
           compile: {

@@ -40,18 +40,18 @@ export class ProvisioningResource extends BaseResource {
   // ---- Certificate fingerprints ------------------------------------------
 
   /** GET /provision/v1/fingerprints — query certificate fingerprints. */
-  listFingerprints(query: Record<string, string>): Promise<AgcResponse> {
-    return this.http.get('/provision/v1/fingerprints', { query });
+  listFingerprints(appId: string): Promise<AgcResponse> {
+    return this.http.get('/provision/v1/fingerprints', { headers: { appId } });
   }
 
-  /** POST /provision/v1/fingerprints — add a certificate fingerprint. */
-  addFingerprint(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/provision/v1/fingerprints', { body });
+  /** POST /provision/v1/fingerprints — add certificate fingerprints (max 50). */
+  addFingerprints(appId: string, body: { fingerprintList: string[] }): Promise<AgcResponse> {
+    return this.http.post('/provision/v1/fingerprints', { body, headers: { appId } });
   }
 
-  /** DELETE /provision/v1/fingerprints — delete a certificate fingerprint. */
-  deleteFingerprint(query: Record<string, string>): Promise<AgcResponse> {
-    return this.http.delete('/provision/v1/fingerprints', { query });
+  /** DELETE /provision/v1/fingerprints — delete certificate fingerprints (list in the body). */
+  deleteFingerprints(appId: string, body: { fingerprintList: string[] }): Promise<AgcResponse> {
+    return this.http.delete('/provision/v1/fingerprints', { body, headers: { appId } });
   }
 
   // ---- Provisioning profiles ---------------------------------------------
@@ -112,23 +112,23 @@ export class ProvisioningResource extends BaseResource {
   // ---- Restricted ACL permissions ----------------------------------------
 
   /** POST /provision/v1/user/permission/apply/list — list applicable ACL permissions. */
-  listApplicableAclPermissions(body: Record<string, unknown> = {}): Promise<AgcResponse> {
-    return this.http.post('/provision/v1/user/permission/apply/list', { body });
+  listApplicableAclPermissions(appId: string, body: Record<string, unknown> = {}): Promise<AgcResponse> {
+    return this.http.post('/provision/v1/user/permission/apply/list', { body, headers: { appId } });
   }
 
   /** POST /provision/v1/user/permission/apply — apply for restricted ACL permissions. */
-  applyAclPermission(body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/provision/v1/user/permission/apply', { body });
+  applyAclPermission(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
+    return this.http.post('/provision/v1/user/permission/apply', { body, headers: { appId } });
   }
 
   /** GET /provision/v1/user/permission/apply/status — query ACL application status. */
-  getAclApplyStatus(query: Record<string, string>): Promise<AgcResponse> {
-    return this.http.get('/provision/v1/user/permission/apply/status', { query });
+  getAclApplyStatus(appId: string): Promise<AgcResponse> {
+    return this.http.get('/provision/v1/user/permission/apply/status', { headers: { appId } });
   }
 
   /** GET /provision/v1/user/permission — query already-applied restricted ACL permissions. */
-  listAppliedAclPermissions(query: Record<string, string> = {}): Promise<AgcResponse> {
-    return this.http.get('/provision/v1/user/permission', { query });
+  listAppliedAclPermissions(appId: string): Promise<AgcResponse> {
+    return this.http.get('/provision/v1/user/permission', { headers: { appId } });
   }
 }
 

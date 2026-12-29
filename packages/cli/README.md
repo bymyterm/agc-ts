@@ -274,7 +274,7 @@ export default defineRelease({
 ```
 
 `agc release run` accepts `--config <path>`, `--submit` / `--skip-submit`,
-`--release-time`, and the compile-wait flags (`--no-wait`, `--poll-interval`,
+`--release-time`, `--phased`, and the compile-wait flags (`--no-wait`, `--poll-interval`,
 `--wait-timeout`, `--initial-delay`); `agc test run` accepts `--config`,
 `--submit` / `--skip-submit`, `--desc`, `--start` / `--end` and the same
 compile-wait flags.
@@ -317,6 +317,7 @@ language/review/material info** → **wait** for AGC to compile/parse it →
 | `--notes <text>` / `--notes-file <path>` | Set update notes (`newFeatures`) before submit |
 | `--notes-lang <lang>` | Language for the notes (default: the app's default language) |
 | `--release-time <t>` | Scheduled release time (UTC `yyyy-MM-ddTHH:mm:ssZZ`) |
+| `--phased <description>` | Release in phases over 7 days (description max 500 characters) |
 | `--name <fileName>` | Override the uploaded file name |
 | `--cn-mainland <0\|1>` | `chineseMainlandFlag` |
 | `--no-wait` | Skip the compile wait |
@@ -397,7 +398,8 @@ Manage app info, versions, packages and the release lifecycle.
 | `app versions` | `-a, --app-id <id>`, `-p, --package-name <name>`, `-s, --state <state>` | List versions across all types (`appId` and/or `packageName`) |
 | `app package-info <appId> <packageId>` | | Query package information |
 | `app compile-status <appId> <pkgIds>` | | Poll compile status for package id(s) (comma-separated) |
-| `app submit <appId>` | `--release-time <t>`, `-d, --data <json>`, `-y, --yes` | Submit the app for review / publishing |
+| `app submit <appId>` | `--release-time <t>`, `--phased <description>`, `-d, --data <json>`, `-y, --yes` | Submit the app for review / publishing |
+| `app phased <appId> <versionId>` | `--pause` \| `--resume` \| `--day <2-7>` \| `--full`, `--desc <text>`, `-y, --yes` | Control a phased release: pause, resume, speed up, or release to everyone |
 | `app cancel-review <appId> <versionId>` | `-y, --yes` | Withdraw a version from review |
 | `app off-shelf <appId>` | `-r, --reason <r>`, `--release-type <n>`, `-y, --yes` | Take a published app off the shelf |
 | `app update-info <appId>` | `-d, --data <json>` (required) | Update basic app info |
@@ -414,6 +416,10 @@ agc app compile-status 1234567890 10004151
 
 # Release lifecycle
 agc app submit 1234567890 --release-time 2026-01-01T00:00:00+0800
+agc app submit 1234567890 --phased "gradual rollout of 1.2.0"
+agc app phased 1234567890 155236000 --pause
+agc app phased 1234567890 155236000 --day 5             # 20% of users
+agc app phased 1234567890 155236000 --full
 agc app cancel-review 1234567890 155236000
 agc app off-shelf 1234567890 --reason "temporary maintenance"
 
@@ -528,6 +534,9 @@ workflow above; the commands here are the individual steps.
 | `test invite <appId>` | `-d, --data <json>` (required) | Generate an invitation code |
 | `test invite-code <appId>` | `--group <groupId>` (required) | Query a group's invitation code(s) |
 | `test stop-code <appId>` | `--code-id <id>`, `-d, --data`, `-y, --yes` | Stop an invitation code |
+| `test feedback <appId>` | `--start`, `--end`, `--versions a,b`, `--models a,b`, `--page`, `--page-size`, `-d, --data` | List tester feedback (last year by default) |
+| `test feedback-filters <appId>` | | List the versions, models and devices feedback can be filtered by |
+| `test delete-feedback <appId> <problemId> <testerId>` | `--remove-tester`, `-y, --yes` | Delete a piece of feedback, optionally with its tester |
 
 Typed flags and `-d, --data` are mutually exclusive — `--data` is the raw
 escape hatch (its value is sent to the API unchanged). Times are epoch
@@ -553,8 +562,8 @@ Quality metrics and analytics export files.
 | --- | --- | --- |
 | `report crash <appId>` | `--package-name <name>`, `--start <t>`, `--end <t>`, `-d, --data` | Crash metrics (API Client auth) |
 | `report freeze <appId>` | (same as crash) | AppFreeze (ANR) metrics (API Client auth) |
-| `report analytics` | `-d, --data <json>` (required) | Analytics report metric data |
-| `report export <kind>` | `-d, --data <json>` (required) | Export file URL; `<kind>` = `user` \| `download` \| `install-failed` \| `distribute` \| `voc` |
+| `report analytics <appId>` | `-d, --data <json>` (required) | Analytics report metric data |
+| `report export <kind> <appId>` | `-d, --data <json>` (required) | Export file URL; `<kind>` = `user` \| `download` \| `install-failed` \| `distribute` \| `voc` |
 
 `--start` / `--end` accept epoch **milliseconds** or an ISO date (e.g.
 `2026-01-01` or `2026-01-01T00:00:00Z`), which the CLI converts to epoch ms.
@@ -575,7 +584,8 @@ agc report crash 1234567890 --package-name com.example.app \
 agc report crash 1234567890 --package-name com.example.app \
   --start 2026-01-01 --end 2026-01-08 \
   -d '{"filters":{"appVersions":["26.0.4"],"osVersions":["5.0.0"]}}'
-agc report export download -d '{"appId":"1234567890","startDate":"20260101","endDate":"20260108"}'
+agc report export download 1234567890 \
+  -d '{"startTime":"20260101","endTime":"20260108","language":"en-US"}'
 ```
 
 ### `comments` (Store reviews & ratings)
@@ -612,14 +622,14 @@ Business-domain configuration for atomic services (元服务).
 
 | Command | Options | Description |
 | --- | --- | --- |
-| `domain get` | `-d, --data <json>` (required) | Query domain configuration (params via `--data`) |
-| `domain set` | `-d, --data <json>` (required) | Create/update domain configuration |
-| `domain pre-check` | `-d, --data <json>` (required) | Pre-check a business-domain configuration |
-| `domain limits` | `-d, --data <json>` (required) | Query modification count / config limits |
+| `domain get <appId>` | `--category server\|business` (required) | Query domain configuration |
+| `domain set <appId>` | `--category server\|business`, `-d, --data <json>` (both required) | Replace the domain configuration of one category (pass the full list) |
+| `domain pre-check <appId>` | `-d, --data <json>` (required) | Pre-check a business-domain configuration |
+| `domain limits <appId>` | | Query modification count / config limits |
 
 ```bash
-agc domain get -d '{"appId":"1234567890"}'
-agc domain set -d @domain-config.json
+agc domain get 1234567890 --category server
+agc domain set 1234567890 --category server -d '{"domains":[{"type":"httpRequest","value":"https://api.example.com"}]}'
 ```
 
 ### `pms` (Product Management)

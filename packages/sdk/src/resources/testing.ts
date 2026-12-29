@@ -143,6 +143,26 @@ export class TestingResource extends BaseResource {
       headers: { appId },
     }));
   }
+
+  // ---- Tester feedback (appId → header) ----------------------------------
+
+  /** POST /app-test/v1/mgmt/tester-feedback/action/query — list tester feedback (last year by default). */
+  listFeedback(appId: string, body: ListFeedbackBody = {}): Promise<ListFeedbackResponse> {
+    const path = '/app-test/v1/mgmt/tester-feedback/action/query';
+    return checked('POST', path, this.http.post<ListFeedbackResponse>(path, { body, headers: { appId } }));
+  }
+
+  /** POST /app-test/v1/mgmt/tester-feedback-dimension/action/query — values feedback can be filtered by. */
+  listFeedbackFilters(appId: string, body: FeedbackFilter = {}): Promise<FeedbackFiltersResponse> {
+    const path = '/app-test/v1/mgmt/tester-feedback-dimension/action/query';
+    return checked('POST', path, this.http.post<FeedbackFiltersResponse>(path, { body, headers: { appId } }));
+  }
+
+  /** DELETE /app-test/v1/mgmt/tester-feedback — delete feedback, optionally with its testers. */
+  deleteFeedback(appId: string, body: DeleteFeedbackBody): Promise<AgcResponse> {
+    const path = '/app-test/v1/mgmt/tester-feedback';
+    return checked('DELETE', path, this.http.delete(path, { body, headers: { appId } }));
+  }
 }
 
 // ---- Test versions -----------------------------------------------------------
@@ -497,5 +517,59 @@ export interface GroupInvitationCodeResponse extends AgcResponse {
   rtnDesc?: string;
   businessCode?: number | string;
   invitationCodes?: InvitationCodeInfo[];
+  [key: string]: unknown;
+}
+
+// ---- Tester feedback -----------------------------------------------------------
+
+/** Filters shared by the feedback endpoints. Times are timestamps in epoch milliseconds. */
+export interface FeedbackFilter {
+  startTime?: number;
+  endTime?: number;
+  appVersions?: string[];
+  models?: string[];
+  deviceVersions?: string[];
+  machineTypes?: string[];
+  [key: string]: unknown;
+}
+
+/** Body for `listFeedback`. */
+export interface ListFeedbackBody extends FeedbackFilter {
+  currentPage?: number;
+  pageSize?: number;
+}
+
+/** One piece of tester feedback, with the device context it was sent from. */
+export interface FeedbackInfo {
+  problemId?: string;
+  testerId?: string;
+  problemDesc?: string;
+  createTime?: number;
+  appVersion?: string;
+  model?: string;
+  deviceVersion?: string;
+  [key: string]: unknown;
+}
+
+export interface ListFeedbackResponse extends AgcResponse {
+  rtnCode?: number | string;
+  rtnDesc?: string;
+  feedbackInfos?: FeedbackInfo[];
+  pageInfo?: PageInfo;
+  [key: string]: unknown;
+}
+
+export interface FeedbackFiltersResponse extends AgcResponse {
+  rtnCode?: number | string;
+  rtnDesc?: string;
+  dimensionData?: Array<Pick<FeedbackFilter, 'appVersions' | 'models' | 'deviceVersions' | 'machineTypes'>>;
+  [key: string]: unknown;
+}
+
+/** Body for `deleteFeedback`. */
+export interface DeleteFeedbackBody {
+  delFeedBackInfos: Array<{ problemId: string; testerId: string }>;
+  /** 1 = delete the feedback only, 2 = also remove the testers. */
+  deleteMode: number;
   [key: string]: unknown;
 }

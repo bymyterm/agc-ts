@@ -210,8 +210,21 @@ async function waitForCompile(
   return labelState(states[0]?.successStatus);
 }
 
+/** Submit-body fields for a phased release; empty when `description` is not set. */
+export function phasedSubmitFields(description: string | undefined): {
+  releasePhase?: number;
+  phasedReleaseDescription?: string;
+} {
+  if (description === undefined) return {};
+  if (!description || description.length > 500) {
+    throw new Error('A phased release needs a description of 1-500 characters.');
+  }
+  return { releasePhase: 3, phasedReleaseDescription: description };
+}
+
 /** Run the production release workflow. */
 export async function runRelease(client: AgcClient, cfg: ReleaseConfig, log: Log): Promise<ReleaseSummary> {
+  const phasedFields = phasedSubmitFields(cfg.phased);
   const appId = await resolveAppId(client, cfg);
   const fileName = cfg.fileName ?? basename(cfg.file);
 
@@ -294,7 +307,12 @@ export async function runRelease(client: AgcClient, cfg: ReleaseConfig, log: Log
   let submitted = false;
   if (cfg.submit) {
     log('Submitting for review…');
-    await client.publishing.submitPublish({ appId, releaseTime: cfg.releaseTime, ...cfg.submitBody });
+    await client.publishing.submitPublish({
+      appId,
+      releaseTime: cfg.releaseTime,
+      ...phasedFields,
+      ...cfg.submitBody,
+    });
     submitted = true;
   }
 

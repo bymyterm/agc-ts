@@ -123,7 +123,7 @@ Details:
   working directory (run from the project root).
 - **Flag overrides.** `--submit` / `--skip-submit`, the compile-wait flags
   (`--no-wait`, `--poll-interval`, `--wait-timeout`, `--initial-delay`),
-  `--release-time` (release) and `--desc` / `--start` / `--end` (test) override
+  `--release-time` / `--phased` (release) and `--desc` / `--start` / `--end` (test) override
   the config; `--site` overrides `config.site`.
 - **Materials.** Each path under `materials.icon` / `materials.screenshots` /
   `materials.rcmdPics` is uploaded and bound via `app-file-info`, keyed by
@@ -156,7 +156,7 @@ Details:
 `languages?` (`{ [lang]: { appName?, appDesc?, briefInfo?, newFeatures? } }`) ·
 `review?` (`{ remark?, testUserName?, testUserPassword? }`) ·
 `materials?` (`{ icon?, screenshots?, introVideos?, rcmdVideo?, rcmdPics? }`) ·
-`releaseTime?` · `submitBody?` ·
+`releaseTime?` · `phased?` (phased-release description) · `submitBody?` ·
 `submit?` · `compile?` (`{ wait?, initialDelay?, pollInterval?, timeout? }`) ·
 `site?`
 
@@ -201,6 +201,7 @@ before submitting. Step 6 polls the package's `successStatus` until it is
 | --- | --- | --- |
 | `--submit` | off | Submit for review after compile (otherwise stop) |
 | `--release-time <t>` | — | Scheduled release time, UTC `yyyy-MM-ddTHH:mm:ssZZ` (omit = release immediately on approval) |
+| `--phased <description>` | — | Release in phases over 7 days; control it afterwards with `agc app phased` |
 | `--name <fileName>` | file's basename | Override the file name sent to AGC |
 | `--cn-mainland <0\|1>` | — | `chineseMainlandFlag` (required if the developer is registered outside mainland China) |
 | `--no-wait` | waits | Skip step 3 entirely |

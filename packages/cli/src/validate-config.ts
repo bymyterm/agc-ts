@@ -28,7 +28,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 const RELEASE_KEYS = new Set([
   'appId', 'packageName', 'file', 'fileName', 'cnMainland', 'notes', 'notesLang',
-  'languages', 'review', 'materials', 'releaseTime', 'submitBody', 'submit', 'compile', 'site',
+  'languages', 'review', 'materials', 'releaseTime', 'phased', 'submitBody', 'submit', 'compile', 'site',
 ]);
 const TEST_KEYS = new Set([
   'appId', 'packageName', 'file', 'fileName', 'cnMainland', 'releaseType',
@@ -288,6 +288,10 @@ export function validateReleaseConfig(cfg: unknown): ConfigValidation {
     }
   }
   if (cfg.compile !== undefined) checkCompile(cfg.compile, out);
+
+  if (cfg.phased !== undefined && (typeof cfg.phased !== 'string' || !cfg.phased || cfg.phased.length > 500)) {
+    out.error('phased', 'must be a description of 1-500 characters');
+  }
 
   // Submitting without any update notes is almost always a mistake.
   if (cfg.submit === true && cfg.notes === undefined) {

@@ -40,6 +40,7 @@ export type {
   UpdatePackageResponse,
   WaitForCompileOptions,
   PackageState,
+  UpdatePhasedReleaseBody,
 } from './resources/publishing';
 
 export { ProvisioningResource } from './resources/provisioning';
@@ -97,6 +98,12 @@ export type {
   GenerateInvitationCodeResponse,
   StopInvitationCodeBody,
   GroupInvitationCodeResponse,
+  FeedbackFilter,
+  ListFeedbackBody,
+  FeedbackInfo,
+  ListFeedbackResponse,
+  FeedbackFiltersResponse,
+  DeleteFeedbackBody,
 } from './resources/testing';
 
 export { ReportsResource } from './resources/reports';
@@ -119,6 +126,7 @@ export { UploadResource } from './resources/upload';
 export type { CommonUrlInfo, UploadUrlResponse } from './resources/upload';
 
 export { DomainResource } from './resources/domain';
+export type { DomainCategory } from './resources/domain';
 
 export { PmsResource, assertPmsError } from './resources/pms';
 export type {

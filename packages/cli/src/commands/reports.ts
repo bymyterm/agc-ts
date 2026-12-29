@@ -1,15 +1,7 @@
 import type { Command } from 'commander';
-import { withClient, withPmsClient, parseData, dataHelp } from '../run';
+import { withClient, withPmsClient, parseData, dataHelp, toEpochMs } from '../run';
 import { output, printKeyValue } from '../output';
-import type { MetricParams } from '@byterm/agc-sdk';
-
-/** Parse a date/epoch string into epoch milliseconds. */
-function toEpochMs(value: string): number {
-  if (/^\d+$/.test(value)) return Number(value);
-  const t = Date.parse(value);
-  if (Number.isNaN(t)) throw new Error(`Invalid time value: ${value}`);
-  return t;
-}
+import type { MetricParams, QueryParams } from '@byterm/agc-sdk';
 
 export function registerReportsCommands(program: Command): void {
   const report = program.command('report').description('Reports — quality metrics and analytics exports');
@@ -43,29 +35,29 @@ export function registerReportsCommands(program: Command): void {
   metric('freeze');
 
   report
-    .command('analytics')
+    .command('analytics <appId>')
     .description('Get analytics report metric data (body from --data)')
     .requiredOption('-d, --data <json>', dataHelp('report request'))
     .action(
-      withClient(async (client, opts) => {
-        const res = await client.reports.getAnalyticsReport(parseData(opts.data));
+      withClient(async (client, opts, appId) => {
+        const res = await client.reports.getAnalyticsReport(appId, parseData(opts.data));
         output(res, () => printKeyValue(res as Record<string, unknown>));
       }),
     );
 
   report
-    .command('export <kind>')
+    .command('export <kind> <appId>')
     .description('Get an analytics export file URL: user | download | install-failed | distribute | voc')
-    .requiredOption('-d, --data <json>', dataHelp('query params (appId, time range, etc.)'))
+    .requiredOption('-d, --data <json>', dataHelp('query params, e.g. {"startTime":"20260101","endTime":"20260108","language":"en-US"}'))
     .action(
-      withClient(async (client, opts, kind) => {
-        const query = parseData(opts.data) as Record<string, string | number>;
+      withClient(async (client, opts, kind, appId) => {
+        const query = parseData(opts.data) as QueryParams;
         const map = {
-          user: () => client.reports.getUserAnalysisExport(query),
-          download: () => client.reports.getAppDownloadExport(query),
-          'install-failed': () => client.reports.getInstallFailedExport(query),
-          distribute: () => client.reports.getDistributeExport(query),
-          voc: () => client.reports.getVocReport(query),
+          user: () => client.reports.getUserAnalysisExport(appId, query),
+          download: () => client.reports.getAppDownloadExport(appId, query),
+          'install-failed': () => client.reports.getInstallFailedExport(appId, query),
+          distribute: () => client.reports.getDistributeExport(appId, query),
+          voc: () => client.reports.getVocReport(appId, query),
         } as const;
         const fn = map[kind as keyof typeof map];
         if (!fn) throw new Error(`Unknown export kind "${kind}". Use: ${Object.keys(map).join(' | ')}`);

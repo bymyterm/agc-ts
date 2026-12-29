@@ -2,16 +2,41 @@ import { readFileSync } from 'node:fs';
 import type { Command } from 'commander';
 import { withClient, parseData, parseIntFlag, dataHelp } from '../run';
 import { confirmAction } from '../confirm';
+import { phasedSubmitFields } from '../workflows';
 import { output, printKeyValue, printTable, success, note } from '../output';
 
 // AGC publishing state codes → human labels (observed values; the raw code is always shown alongside,
 // so an unmapped/renumbered state still reads correctly rather than being mislabeled).
 const RELEASE_STATE: Record<number, string> = {
   0: 'released',
+  1: 'rejected',
+  2: 'off shelf',
+  3: 'scheduled',
+  4: 'in review',
   5: 'in review',
+  6: 'off-shelf requested',
   7: 'draft',
+  8: 'update rejected',
+  9: 'off-shelf rejected',
+  10: 'taken off shelf by developer',
   11: 'withdrawn',
+  12: 'in pre-review',
+  13: 'pre-review failed',
 };
+/** The same codes mean different things for test versions (`releaseType` 6). */
+const TEST_STATE: Record<number, string> = {
+  0: 'testing',
+  1: 'rejected',
+  2: 'stopped by AppGallery',
+  3: 'awaiting start',
+  4: 'in review',
+  7: 'draft',
+  10: 'stopped by developer',
+  11: 'withdrawn',
+  12: 'in pre-review',
+  13: 'pre-review failed',
+};
+const stateLabels = (releaseType: unknown) => (Number(releaseType) === 6 ? TEST_STATE : RELEASE_STATE);
 const REVIEW_STATE: Record<number, string> = {
   0: 'not in review',
   1: 'under review',
@@ -63,7 +88,7 @@ export function registerPublishingCommands(program: Command): void {
               ? `${ai.onShelfVersionNumber} (code ${ai.onShelfVersionCode ?? '—'})`
               : '—';
             printKeyValue({
-              State: labelState(ai.releaseState as number | undefined, RELEASE_STATE),
+              State: labelState(ai.releaseState as number | undefined, stateLabels(opts.releaseType)),
               Review: labelState(ai.reviewState as number | undefined, REVIEW_STATE),
               'Editing version': editing,
               'On shelf (live)': onShelf,
@@ -116,7 +141,7 @@ export function registerPublishingCommands(program: Command): void {
           printTable(
             ((res.versionList ?? []) as Array<Record<string, unknown>>).map((v) => ({
               ...v,
-              state: labelState(v.state as number | undefined, RELEASE_STATE),
+              state: labelState(v.state as number | undefined, stateLabels(v.releaseType)),
             })),
             [
               { key: 'versionId' },
@@ -154,17 +179,55 @@ export function registerPublishingCommands(program: Command): void {
     .command('submit <appId>')
     .description('Submit the app for review / publishing')
     .option('--release-time <time>', 'scheduled release time (UTC, yyyy-MM-ddTHH:mm:ssZZ)')
+    .option('--phased <description>', 'phased release over 7 days, with a description (max 500 characters)')
     .option('-d, --data <json>', dataHelp('extra body fields'))
     .option('-y, --yes', 'skip the confirmation prompt')
     .action(
       withClient(async (client, opts, appId) => {
-        await confirmAction(`Submit app ${appId} for review?`, opts.yes);
+        await confirmAction(`Submit app ${appId} for review${opts.phased ? ' as a phased release' : ''}?`, opts.yes);
         const res = await client.publishing.submitPublish({
           appId,
           releaseTime: opts.releaseTime,
+          ...phasedSubmitFields(opts.phased),
           ...parseData(opts.data),
         });
         output(res, () => success(`Submitted app ${appId} for publishing.`));
+      }),
+    );
+
+  app
+    .command('phased <appId> <versionId>')
+    .description('Control a phased release: pause, resume, speed up, or release to everyone')
+    .option('--pause', 'pause the rollout')
+    .option('--resume', 'resume a paused rollout')
+    .option('--day <n>', 'jump to rollout day 2-7 (2%, 5%, 10%, 20%, 50%, 100% of users)', parseIntFlag(2, 7))
+    .option('--full', 'turn the phased release into a full release')
+    .option('--desc <text>', 'update the phased release description')
+    .option('-y, --yes', 'skip the confirmation prompt')
+    .action(
+      withClient(async (client, opts, appId, versionId) => {
+        const actions = [
+          opts.pause && 'Pause',
+          opts.resume && 'Resume',
+          opts.day !== undefined && `Jump to day ${opts.day} of`,
+          opts.full && 'Release to everyone:',
+        ].filter(Boolean);
+        if (actions.length > 1) throw new Error('Use only one of --pause, --resume, --day, --full.');
+        if (!actions.length && !opts.desc) {
+          throw new Error('Nothing to do: pass --pause, --resume, --day, --full or --desc.');
+        }
+        await confirmAction(
+          `${actions[0] ?? 'Update the description of'} the phased release of app ${appId} (version ${versionId})?`,
+          opts.yes,
+        );
+        const res = await client.publishing.updatePhasedRelease(appId, {
+          versionId,
+          releasePhase: opts.full ? 4 : 3,
+          state: opts.pause ? 'SUSPEND' : opts.resume ? 'RELEASE' : undefined,
+          phaseDay: opts.day,
+          description: opts.desc,
+        });
+        output(res, () => success(`Phased release of version ${versionId} updated.`));
       }),
     );
 
