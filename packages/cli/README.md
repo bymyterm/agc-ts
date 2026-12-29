@@ -276,7 +276,8 @@ export default defineRelease({
 `agc release run` accepts `--config <path>`, `--submit` / `--skip-submit`,
 `--release-time`, and the compile-wait flags (`--no-wait`, `--poll-interval`,
 `--wait-timeout`, `--initial-delay`); `agc test run` accepts `--config`,
-`--submit` / `--skip-submit`.
+`--submit` / `--skip-submit`, `--desc`, `--start` / `--end` and the same
+compile-wait flags.
 See [WORKFLOWS.md → Config files](../../WORKFLOWS.md#config-files-agcreleasets--agctestts)
 for the full schema.
 
@@ -339,24 +340,32 @@ On a compile failure or timeout the command exits non-zero.
 
 #### `test create <appId> <file>` — test version
 
-Runs: **create** a test version → **upload** the package → **attach** it →
-(with `--submit`) **submit** the test version.
+Runs: **create** a test version → **upload** the package → **wait** for it to
+compile → **bind** it with the test settings → (with `--submit`) **submit**.
 
 | Option | Description |
 | --- | --- |
-| `--submit` | Submit the test version (otherwise stop after attaching) |
+| `--submit` | Submit the test version (otherwise stop after binding) |
+| `--type <type>` | `invitation` (default) or `public` |
+| `--desc <text>` | Version description (**required**, max 50 characters) |
+| `--start <time>` / `--end <time>` | Test window, epoch ms or ISO 8601 (set both) |
+| `--group-ids a,b` | Invitation: groups to distribute to (needs a window) |
+| `--no-notify` | Don't notify testers (needs a window) |
+| `--no-self-check` | Invitation: skip the store-listing self-check |
+| `--countries CN,DE` / `--install-limit <n>` | Public: distribution countries / install cap (cap needs a window) |
+| `--no-wait`, `--poll-interval`, `--wait-timeout`, `--initial-delay` | Compile wait; `--no-wait` leaves the package unbound and can't be combined with `--submit` |
 | `--release-type <n>` | Release type (default `6` = HarmonyOS test) |
-| `--test-type <n>` | Test type (e.g. `3`) |
-| `--desc <text>` | Version description |
+| `--test-type <n>` | Raw AGC test type (`3` = invitation, `4` = public); prefer `--type` |
 | `--distribute-mode <n>` | Package distribution mode (default `1`) |
 | `--name <fileName>` / `--cn-mainland <0\|1>` | Upload overrides |
 
 ```bash
 agc test create 1234567890 ./app.app --desc "beta build"
-agc test create 1234567890 ./app.app --desc "beta build" --submit
+agc test create 1234567890 ./app.app --desc "beta build" --submit \
+  --group-ids 761e…08 --start 2026-08-01T00:00:00+08:00 --end 2026-08-31T00:00:00+08:00
 ```
 
-Inviting testers is a separate step — see [`test`](#test-testing) below.
+Creating groups and adding testers is a separate step — see [`test`](#test-testing) below.
 
 > **Permissions:** the Testing API requires the Service Account's role to grant
 > testing access. If calls return `205524993 "client token auth failed"`, the
@@ -499,9 +508,9 @@ workflow above; the commands here are the individual steps.
 
 | Command | Args / Options | Description |
 | --- | --- | --- |
-| `test create <appId> <file>` | (workflow — see above) | Create version + upload + attach [+ submit] |
+| `test create <appId> <file>` | (workflow — see above) | Create version + upload + compile + bind [+ submit] |
 | `test new-version <appId>` | `-d, --data <json>` (required) | Create a test version (returns `versionId`) |
-| `test add-package <appId> <file>` | `--distribute-mode <n>`, `--name`, `--cn-mainland` | Upload a package and attach it to the draft version |
+| `test add-package <appId> <file>` | `--distribute-mode <n>`, `--name`, `--cn-mainland` | Upload a test package and print its package id (bind it with `test update --pkg-id`) |
 | `test submit <appId> <versionId>` | `-y, --yes` | Submit a test version for review |
 | `test stop <appId>` | `-d, --data <json>` (required), `-y, --yes` | Stop a test version |
 | `test update <appId>` | `--version-id`, `--pkg-id`, `--desc`, `--countries`, `-d, --data` | Update a (non-live) test version |
@@ -527,7 +536,9 @@ milliseconds unless noted.
 ```bash
 # Manual, step by step:
 vid=$(agc test new-version 1234567890 -d '{"releaseType":6,"testType":3,"testDesc":"beta"}' --json | jq -r .versionId)
-agc test add-package 1234567890 ./app.app --distribute-mode 1
+pkg=$(agc test add-package 1234567890 ./app.app --json | jq -r '.pkgVersion[0]')
+agc app compile-status 1234567890 "$pkg"     # repeat until successStatus is 0
+agc test update 1234567890 --version-id "$vid" --pkg-id "$pkg"
 agc test submit 1234567890 "$vid" --yes
 
 # …or all at once with the workflow:

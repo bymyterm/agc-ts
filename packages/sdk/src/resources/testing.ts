@@ -1,5 +1,27 @@
 import { BaseResource } from './base';
+import { AgcApiError } from '../errors';
 import type { AgcResponse } from '../types';
+
+/**
+ * `app-test/v1/*` endpoints report failures as a non-zero `rtnCode` (documented
+ * as a string, shown as a number) instead of the `ret` envelope that
+ * `HttpClient` checks, so raise those as {@link AgcApiError} here.
+ */
+async function checked<T extends AgcResponse>(method: string, path: string, request: Promise<T>): Promise<T> {
+  const res = await request;
+  const { rtnCode, rtnDesc, businessCode } = res as { rtnCode?: unknown; rtnDesc?: unknown; businessCode?: unknown };
+  if (rtnCode !== undefined && rtnCode !== null && Number(rtnCode) !== 0) {
+    const business = businessCode ? `, businessCode ${businessCode}` : '';
+    throw new AgcApiError(
+      `Testing API error ${rtnCode}${business}: ${rtnDesc ?? 'unknown error'} (${method} ${path})`,
+      Number(rtnCode),
+      method,
+      path,
+      res,
+    );
+  }
+  return res;
+}
 
 /**
  * Testing API — closed/open test versions, test groups, members and
@@ -38,7 +60,7 @@ export class TestingResource extends BaseResource {
     return this.http.post('/publish/v2/test/version/stop', { query: { appId }, body });
   }
 
-  /** POST /publish/v2/test/version/pkg — add a package to the app's draft test version. */
+  /** POST /publish/v2/test/version/pkg — add an uploaded package; bind the returned id with {@link updateVersion}. */
   addPackage(appId: string, body: AddTestPackageBody & Record<string, unknown>): Promise<AddTestPackageResponse> {
     return this.http.post<AddTestPackageResponse>('/publish/v2/test/version/pkg', { query: { appId }, body });
   }
@@ -67,17 +89,17 @@ export class TestingResource extends BaseResource {
 
   /** POST /app-test/v1/test-group — create a test group. */
   createGroup(appId: string, body: CreateTestGroupBody): Promise<CreateTestGroupResponse> {
-    return this.http.post<CreateTestGroupResponse>('/app-test/v1/test-group', { body, headers: { appId } });
+    return checked('POST', '/app-test/v1/test-group', this.http.post<CreateTestGroupResponse>('/app-test/v1/test-group', { body, headers: { appId } }));
   }
 
   /** GET /app-test/v1/test-group/list — list test groups (paged). */
   listGroups(appId: string, params: ListTestGroupsParams = {}): Promise<ListTestGroupsResponse> {
-    return this.http.get<ListTestGroupsResponse>('/app-test/v1/test-group/list', { query: params, headers: { appId } });
+    return checked('GET', '/app-test/v1/test-group/list', this.http.get<ListTestGroupsResponse>('/app-test/v1/test-group/list', { query: params, headers: { appId } }));
   }
 
   /** DELETE /app-test/v1/publish-api/test-group — delete a test group (`groupId` is a query param). */
   deleteGroup(appId: string, params: { groupId: string }): Promise<AgcResponse> {
-    return this.http.delete('/app-test/v1/publish-api/test-group', { query: { groupId: params.groupId }, headers: { appId } });
+    return checked('DELETE', '/app-test/v1/publish-api/test-group', this.http.delete('/app-test/v1/publish-api/test-group', { query: { groupId: params.groupId }, headers: { appId } }));
   }
 
   // ---- Group members (appId → header) ------------------------------------
@@ -106,20 +128,20 @@ export class TestingResource extends BaseResource {
 
   /** POST /app-test/v1/invitation-code — generate an invitation code. */
   generateInvitationCode(appId: string, body: GenerateInvitationCodeBody): Promise<GenerateInvitationCodeResponse> {
-    return this.http.post<GenerateInvitationCodeResponse>('/app-test/v1/invitation-code', { body, headers: { appId } });
+    return checked('POST', '/app-test/v1/invitation-code', this.http.post<GenerateInvitationCodeResponse>('/app-test/v1/invitation-code', { body, headers: { appId } }));
   }
 
   /** POST /app-test/v1/invitation-code/action/stop — stop an invitation code. */
   stopInvitationCode(appId: string, body: StopInvitationCodeBody): Promise<AgcResponse> {
-    return this.http.post('/app-test/v1/invitation-code/action/stop', { body, headers: { appId } });
+    return checked('POST', '/app-test/v1/invitation-code/action/stop', this.http.post('/app-test/v1/invitation-code/action/stop', { body, headers: { appId } }));
   }
 
   /** GET /app-test/v1/test-group/invitation-code — query a group's invitation code(s). */
   getGroupInvitationCode(appId: string, params: { groupId: string }): Promise<GroupInvitationCodeResponse> {
-    return this.http.get<GroupInvitationCodeResponse>('/app-test/v1/test-group/invitation-code', {
+    return checked('GET', '/app-test/v1/test-group/invitation-code', this.http.get<GroupInvitationCodeResponse>('/app-test/v1/test-group/invitation-code', {
       query: { groupId: params.groupId },
       headers: { appId },
-    });
+    }));
   }
 }
 
@@ -128,7 +150,7 @@ export class TestingResource extends BaseResource {
 export interface CreateTestVersionBody {
   /** Release type; `6` = HarmonyOS test. */
   releaseType?: number;
-  /** Test type (e.g. `3`). */
+  /** `3` = invitation test, `4` = public test. */
   testType?: number;
   /** Human-readable version description. */
   testDesc?: string;
@@ -306,13 +328,14 @@ export interface DetectReportResponse extends AgcResponse {
 }
 
 export interface AddTestPackageBody {
-  /** Distribution mode (e.g. `1`). */
+  /** `1` = test zone, `2` = app market. */
   distributeMode?: number;
   /** The uploaded file reference. */
   file: { fileName: string; objectId: string };
 }
 
 export interface AddTestPackageResponse extends AgcResponse {
+  /** Package id (a single entry) — bind it via `updateVersion({ pkgId })` once compiled. */
   pkgVersion?: string[];
   [key: string]: unknown;
 }

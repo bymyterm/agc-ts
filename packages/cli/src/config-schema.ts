@@ -147,12 +147,30 @@ export interface TestConfig {
   cnMainland?: 0 | 1;
   /** Release type. Default `6` (HarmonyOS test). */
   releaseType?: number;
-  /** Test type (e.g. `3`). */
+  /** Kind of test: `invitation` (testers in your groups) or `public`. Default `invitation`. */
+  type?: 'invitation' | 'public';
+  /** Raw AGC test type (`3` = invitation, `4` = public). Prefer {@link TestConfig.type}. */
   testType?: number;
-  /** Version description. */
-  desc?: string;
-  /** Package distribution mode. Default `1`. */
+  /** Version description. Required by AGC, max 50 characters. */
+  desc: string;
+  /** Package distribution mode (`1` = test zone, `2` = app market). Default `1`. */
   distributeMode?: number;
+  /** Test start: epoch milliseconds or an ISO 8601 date. Set together with `endTime`. */
+  startTime?: string | number;
+  /** Test end: epoch milliseconds or an ISO 8601 date. */
+  endTime?: string | number;
+  /** Test groups to distribute to (invitation tests). Requires `startTime`/`endTime`. */
+  groupIds?: string[];
+  /** Notify testers when the test goes live (AGC default: yes). Requires `startTime`/`endTime`. */
+  notify?: boolean;
+  /** Also run the store-listing self-check (invitation tests). Default `true`. */
+  selfCheck?: boolean;
+  /** Distribution country codes, e.g. `['CN', 'DE']` (public tests). */
+  countries?: string[];
+  /** Install cap (public tests; AGC default 100,000). Requires `startTime`/`endTime`. */
+  installLimit?: number;
+  /** Compile-wait tuning. The package can only be bound once compiled. */
+  compile?: CompileWaitConfig;
   /** Submit the test version for review at the end. Default `false`. */
   submit?: boolean;
   /** Region site override. The `--site` flag still wins. */

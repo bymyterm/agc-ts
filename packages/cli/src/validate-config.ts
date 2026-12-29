@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { ReleaseMaterials } from './config-schema';
+import type { ReleaseMaterials, TestConfig } from './config-schema';
 import { findMaterialOrientationConflicts } from './materials';
+import { findTestConfigIssues } from './test-plan';
 
 /**
  * Local validation for `.agc/release.*` / `.agc/test.*` config files — the
@@ -31,7 +32,8 @@ const RELEASE_KEYS = new Set([
 ]);
 const TEST_KEYS = new Set([
   'appId', 'packageName', 'file', 'fileName', 'cnMainland', 'releaseType',
-  'testType', 'desc', 'distributeMode', 'submit', 'site',
+  'type', 'testType', 'desc', 'distributeMode', 'startTime', 'endTime', 'groupIds', 'notify',
+  'selfCheck', 'countries', 'installLimit', 'compile', 'submit', 'site',
 ]);
 const LANGUAGE_KEYS = new Set(['appName', 'appDesc', 'briefInfo', 'newFeatures']);
 const REVIEW_KEYS = new Set(['remark', 'testUserName', 'testUserPassword']);
@@ -311,7 +313,7 @@ export function validateTestConfig(cfg: unknown): ConfigValidation {
   checkFile(cfg, out);
   checkCnMainland(cfg.cnMainland, out);
 
-  for (const key of ['releaseType', 'testType', 'distributeMode'] as const) {
+  for (const key of ['releaseType', 'testType', 'distributeMode', 'installLimit'] as const) {
     if (cfg[key] !== undefined && typeof cfg[key] !== 'number') {
       out.error(key, 'must be a number');
     }
@@ -319,11 +321,29 @@ export function validateTestConfig(cfg: unknown): ConfigValidation {
   if (cfg.desc !== undefined && typeof cfg.desc !== 'string') {
     out.error('desc', 'must be a string');
   }
-  if (cfg.submit !== undefined && typeof cfg.submit !== 'boolean') {
-    out.error('submit', 'must be a boolean');
+  for (const key of ['submit', 'notify', 'selfCheck'] as const) {
+    if (cfg[key] !== undefined && typeof cfg[key] !== 'boolean') {
+      out.error(key, 'must be a boolean');
+    }
   }
+  for (const key of ['startTime', 'endTime'] as const) {
+    if (cfg[key] !== undefined && typeof cfg[key] !== 'string' && typeof cfg[key] !== 'number') {
+      out.error(key, 'must be epoch milliseconds or an ISO 8601 date');
+    }
+  }
+  for (const key of ['groupIds', 'countries'] as const) {
+    const value = cfg[key];
+    if (value !== undefined && !(Array.isArray(value) && value.every((v) => typeof v === 'string' && v))) {
+      out.error(key, 'must be an array of non-empty strings');
+    }
+  }
+  if (cfg.compile !== undefined) checkCompile(cfg.compile, out);
   if (cfg.site !== undefined && typeof cfg.site !== 'string') {
     out.error('site', 'must be a string');
+  }
+  // Cross-field rules assume well-typed fields.
+  if (!out.errors.length) {
+    for (const issue of findTestConfigIssues(cfg as unknown as TestConfig)) out.error(issue.path, issue.message);
   }
   return out.result();
 }

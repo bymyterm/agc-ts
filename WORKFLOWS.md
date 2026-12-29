@@ -93,9 +93,11 @@ import { defineTest } from '@byterm/agc-cli';
 export default defineTest({
   packageName: 'com.example.app',
   file: './build/entry.app',
-  releaseType: 6,
-  testType: 3,
-  desc: 'beta build',
+  type: 'invitation',                     // or 'public'
+  desc: 'beta build',                     // required, max 50 characters
+  startTime: '2026-08-01T00:00:00+08:00', // epoch ms or ISO 8601
+  endTime: '2026-08-31T00:00:00+08:00',
+  groupIds: ['761e…08'],                  // invitation tests; see `agc test groups`
   submit: false,
 });
 ```
@@ -119,10 +121,10 @@ Details:
   appId automatically.
 - **File paths** (`file`, `materials`) are resolved relative to the current
   working directory (run from the project root).
-- **Flag overrides.** `--submit` / `--skip-submit` and (for release)
-  `--release-time` and the compile-wait flags (`--no-wait`, `--poll-interval`,
-  `--wait-timeout`, `--initial-delay`) override the config; `--site` overrides
-  `config.site`.
+- **Flag overrides.** `--submit` / `--skip-submit`, the compile-wait flags
+  (`--no-wait`, `--poll-interval`, `--wait-timeout`, `--initial-delay`),
+  `--release-time` (release) and `--desc` / `--start` / `--end` (test) override
+  the config; `--site` overrides `config.site`.
 - **Materials.** Each path under `materials.icon` / `materials.screenshots` /
   `materials.rcmdPics` is uploaded and bound via `app-file-info`, keyed by
   language → numeric `deviceType` (e.g. `4` = phone). `screenshots` values may
@@ -159,7 +161,9 @@ Details:
 `site?`
 
 `TestConfig`: `appId?` · `packageName?` · `file` · `fileName?` · `cnMainland?` ·
-`releaseType?` · `testType?` · `desc?` · `distributeMode?` · `submit?` · `site?`
+`type?` (`'invitation' | 'public'`) · `desc` · `startTime?` · `endTime?` ·
+`groupIds?` · `notify?` · `selfCheck?` · `countries?` · `installLimit?` ·
+`compile?` · `releaseType?` · `testType?` · `distributeMode?` · `submit?` · `site?`
 
 ---
 
@@ -271,7 +275,7 @@ agc app submit 1234567890 --release-time 2026-08-01T00:00:00+0800
 ## Test workflow
 
 ```
-agc test create <appId> <file> [--submit]
+agc test create <appId> <file> --desc <text> [--type invitation|public] [--submit]
 ```
 
 ### What it does
@@ -280,23 +284,36 @@ agc test create <appId> <file> [--submit]
 | --- | --- | --- |
 | 1 | Create a draft test version → `versionId` | `POST publish/v2/test/app/version?appId=` |
 | 2 | Upload the package file | upload URL + PUT (as in the release flow) |
-| 3 | Attach the package to the draft version | `POST publish/v2/test/version/pkg?appId=` |
-| 4 | *(with `--submit`)* Submit the test version | `POST publish/v2/test/app/version/submit?appId=` |
+| 3 | Add the package → `packageId` | `POST publish/v2/test/version/pkg?appId=` |
+| 4 | Wait for the package to compile | `GET publish/v3/package/compile/status` (polled) |
+| 5 | Bind the package and test settings to the version | `PUT publish/v2/test/app/version?appId=` |
+| 6 | *(with `--submit`)* Submit the test version | `POST publish/v2/test/app/version/submit?appId=` |
 
-Inviting testers is **not** part of this workflow — it needs group and member
-setup. Use `test create-group` and `test invite` (see the
-[CLI README](packages/cli/README.md#test-testing)); member add/notify are
-available on the SDK (`testing.addMembers`, `testing.notifyMembers`) if not yet
-exposed as CLI commands.
+Settings are checked before the first call, so a bad flag never leaves a draft
+behind. Listing info is inherited from the live or most recent test version.
+
+**Invitation tests** go to the members of the groups in `--group-ids`. Set those
+up first with `test create-group` and `test add-members` (see the
+[CLI README](packages/cli/README.md#test-testing)). **Public tests** take
+`--countries` and `--install-limit` instead.
 
 ### Options
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `--submit` | off | Submit the test version after attaching (otherwise stop) |
+| `--submit` | off | Submit the test version after binding (otherwise stop) |
 | `--release-type <n>` | `6` | Release type (`6` = HarmonyOS test) |
-| `--test-type <n>` | — | Test type (e.g. `3`) |
-| `--desc <text>` | — | Version description |
+| `--type <type>` | `invitation` | `invitation` or `public` |
+| `--test-type <n>` | — | Raw AGC test type (`3` = invitation, `4` = public); prefer `--type` |
+| `--desc <text>` | *required* | Version description (max 50 characters) |
+| `--start <time>` / `--end <time>` | — | Test window, epoch ms or ISO 8601; set both |
+| `--group-ids a,b` | — | Invitation: groups to distribute to (needs a window) |
+| `--no-notify` | notify | Don't notify testers (needs a window) |
+| `--no-self-check` | check | Invitation: skip the store-listing self-check |
+| `--countries CN,DE` | — | Public: distribution countries |
+| `--install-limit <n>` | AGC: 100000 | Public: install cap (needs a window) |
+| `--no-wait` | wait | Skip the compile wait; the package stays unbound, so not with `--submit` |
+| `--poll-interval` / `--wait-timeout` / `--initial-delay <s>` | `15` / `600` / `0` | Compile-wait tuning |
 | `--distribute-mode <n>` | `1` | Package distribution mode |
 | `--name <fileName>` | file's basename | Override the uploaded file name |
 | `--cn-mainland <0\|1>` | — | `chineseMainlandFlag` |
@@ -304,12 +321,17 @@ exposed as CLI commands.
 ### Examples
 
 ```bash
-# Prepare a test version (create + upload + attach), don't submit yet.
+# Prepare a test version (everything but submit).
 agc test create 1234567890 ./entry.app --desc "beta build"
 
-# Create and submit for test review in one shot.
-agc test create 1234567890 ./entry.app --desc "beta build" \
-  --test-type 3 --submit
+# Invitation test for one group, submitted for review.
+agc test create 1234567890 ./entry.app --desc "beta build" --group-ids 761e…08 \
+  --start 2026-08-01T00:00:00+08:00 --end 2026-08-31T00:00:00+08:00 --submit
+
+# Public test in two countries, capped at 5000 installs.
+agc test create 1234567890 ./entry.app --type public --desc "open beta" \
+  --countries CN,DE --install-limit 5000 \
+  --start 2026-08-01T00:00:00+08:00 --end 2026-08-31T00:00:00+08:00 --submit
 ```
 
 ### Output
@@ -320,7 +342,11 @@ agc test create 1234567890 ./entry.app --desc "beta build" \
 {
   "appId": "1234567890",
   "versionId": "1991…",
+  "testType": 3,
   "objectId": "CN/2026…/entry.app",
+  "packageId": "1426…",
+  "compileState": "ready",
+  "packageBound": true,
   "submitted": false
 }
 ```
@@ -329,7 +355,9 @@ agc test create 1234567890 ./entry.app --desc "beta build" \
 
 ```bash
 vid=$(agc test new-version 1234567890 -d '{"releaseType":6,"testType":3,"testDesc":"beta"}' --json | jq -r .versionId)
-agc test add-package 1234567890 ./entry.app --distribute-mode 1
+pkg=$(agc test add-package 1234567890 ./entry.app --json | jq -r '.pkgVersion[0]')
+agc app compile-status 1234567890 "$pkg"     # repeat until successStatus is 0
+agc test update 1234567890 --version-id "$vid" --pkg-id "$pkg"
 agc test submit 1234567890 "$vid"
 ```
 
@@ -358,11 +386,14 @@ await agc.publishing.waitForPackageCompile(
 );
 await agc.publishing.submitPublish({ appId });
 
-// Test: create → upload → attach → submit
+// Test: create → upload → add package → wait → bind → submit
 const { versionId } = await agc.testing.createVersion(appId, {
   releaseType: 6, testType: 3, testDesc: 'beta', onshelfSelfDetect: 1,
 });
-await agc.testing.addPackage(appId, { distributeMode: 1, file: { fileName: 'entry.app', objectId } });
+const { pkgVersion } = await agc.testing.addPackage(appId, { distributeMode: 1, file: { fileName: 'entry.app', objectId } });
+const pkgId = pkgVersion![0];
+await agc.publishing.waitForPackageCompile({ appId, pkgIds: pkgId });
+await agc.testing.updateVersion(appId, { versionId: versionId!, pkgId });
 await agc.testing.submitVersion(appId, versionId!);
 ```
 
@@ -379,4 +410,4 @@ await agc.testing.submitVersion(appId, versionId!);
 | `Timed out … waiting for package compile` | Large package or slow parsing. Raise `--wait-timeout`, or add `--initial-delay 120` so the first poll happens after AGC has started parsing. |
 | `Package compile failed …` | AGC rejected the package (bad signing, wrong bundle, etc.). Inspect it in the AGC console; fix and re-run. |
 | Submit rejected for a fresh app | Content rating / required app info not set. Complete it in the console (or via the API) before `--submit`. |
-| `Cannot submit: AGC did not return a versionId` (test) | The create-version response had no `versionId`; run `test new-version` and inspect `--json` to see the raw response. |
+| `AGC did not return a versionId …` (test) | The create-version response had no `versionId`; run `test new-version` and inspect `--json` to see the raw response. |

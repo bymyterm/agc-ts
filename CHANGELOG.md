@@ -5,6 +5,29 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [Unreleased]
+
+### Added
+
+- `agc test create` / `agc test run` support invitation and public tests:
+  `--type invitation|public`, test window (`--start`/`--end`), `--group-ids`,
+  `--no-notify`, `--no-self-check`, `--countries`, `--install-limit`, and the
+  compile-wait flags, with matching `.agc/test.*` keys. Settings are validated
+  before the first API call, and by `agc test validate`.
+
+### Changed
+
+- The test workflow requires a description (`--desc` / `desc`), as AGC does, and
+  defaults to an invitation test.
+
+### Fixed
+
+- The test workflow now waits for the package to compile and binds it to the
+  test version. Previously it was uploaded but never bound, so the version
+  had no package when submitted.
+- Test group and invitation-code calls now fail on a non-zero `rtnCode` instead
+  of reporting success.
+
 ## [0.8.1] - 2026-09-17
 
 ### Added

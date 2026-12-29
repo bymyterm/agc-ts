@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import { InvalidArgumentError, type Command } from 'commander';
+import { InvalidArgumentError, Option, type Command } from 'commander';
 import type {
   AddTestMembersBody,
   CreateTestGroupBody,
@@ -18,7 +18,7 @@ import type {
 import { withClient, parseData, parseIntFlag, dataHelp, withConfig, splitList, rejectMixedData, requireFlag, requireParsed } from '../run';
 import { confirmAction } from '../confirm';
 import { output, printKeyValue, printTable, progress, success } from '../output';
-import { runTest } from '../workflows';
+import { runTest, type TestSummary } from '../workflows';
 import { registerValidateCommand } from './validate';
 import type { TestConfig } from '../config-schema';
 
@@ -27,6 +27,15 @@ function fullPhasedFlag(value: string): number {
   if (value === 'full') return 1;
   if (value === 'phased') return 2;
   throw new InvalidArgumentError(`must be "full" or "phased" (got "${value}")`);
+}
+
+/** Closing line for the test workflow, including the next step when one is needed. */
+function testResultMessage(s: TestSummary): string {
+  if (s.submitted) return 'Test version submitted for review.';
+  if (!s.packageBound) {
+    return `Test version prepared, package not bound. Once compiled, run: agc test update ${s.appId} --version-id ${s.versionId} --pkg-id ${s.packageId}`;
+  }
+  return `Test version prepared (not submitted). To submit: agc test submit ${s.appId} ${s.versionId}`;
 }
 
 export function registerTestingCommands(program: Command): void {
@@ -41,17 +50,34 @@ export function registerTestingCommands(program: Command): void {
     .option('--config <path>', 'path to the config file (default: .agc/test.*)')
     .option('--submit', 'force submit for review (overrides the config)')
     .option('--skip-submit', 'force NOT submitting (overrides the config)')
+    .option('--desc <text>', 'version description, max 50 characters (overrides the config)')
+    .option('--start <time>', 'test start, epoch ms or ISO 8601 (overrides the config)')
+    .option('--end <time>', 'test end, epoch ms or ISO 8601 (overrides the config)')
+    .option('--no-wait', 'do not wait for compilation; leaves the package unbound (overrides the config)')
+    .option('--poll-interval <s>', 'seconds between compile-status polls (overrides the config)', parseIntFlag(1))
+    .option('--wait-timeout <s>', 'max seconds to wait for compilation (overrides the config)', parseIntFlag(1))
+    .option('--initial-delay <s>', 'seconds before the first compile poll (overrides the config)', parseIntFlag(0))
     .action(
       withConfig(
         'test',
         (cfg: TestConfig, opts) => ({
           ...cfg,
           submit: opts.submit ? true : opts.skipSubmit ? false : cfg.submit,
+          desc: opts.desc ?? cfg.desc,
+          startTime: opts.start ?? cfg.startTime,
+          endTime: opts.end ?? cfg.endTime,
+          compile: {
+            ...cfg.compile,
+            ...(opts.wait === false ? { wait: false } : {}),
+            ...(opts.pollInterval !== undefined ? { pollInterval: opts.pollInterval } : {}),
+            ...(opts.waitTimeout !== undefined ? { timeout: opts.waitTimeout } : {}),
+            ...(opts.initialDelay !== undefined ? { initialDelay: opts.initialDelay } : {}),
+          },
         }),
         runTest,
         (summary) => {
           printKeyValue(summary as unknown as Record<string, unknown>);
-          success(summary.submitted ? 'Test version submitted for review.' : 'Test version prepared (not submitted).');
+          success(testResultMessage(summary));
         },
       ),
     );
@@ -59,14 +85,26 @@ export function registerTestingCommands(program: Command): void {
   // ---- Workflow: create a test version end-to-end ------------------------
   test
     .command('create <appId> <file>')
-    .description('Workflow: create a test version, upload + attach the package, and (with --submit) submit it')
+    .description('Workflow: create a test version, upload the package, wait for compile, bind it, and (with --submit) submit it')
     .option('--release-type <n>', 'release type (default 6 = HarmonyOS test)', parseIntFlag(), 6)
-    .option('--test-type <n>', 'test type (e.g. 3)', parseIntFlag())
-    .option('--desc <text>', 'version description')
+    .addOption(new Option('--type <type>', 'kind of test (default: invitation)').choices(['invitation', 'public']))
+    .option('--test-type <n>', 'raw AGC test type (3=invitation, 4=public); prefer --type', parseIntFlag())
+    .requiredOption('--desc <text>', 'version description (max 50 characters)')
+    .option('--start <time>', 'test start (epoch ms or ISO 8601; requires --end)')
+    .option('--end <time>', 'test end (epoch ms or ISO 8601; requires --start)')
+    .option('--group-ids <ids>', 'invitation: test groups to distribute to (comma-separated; requires --start/--end)')
+    .option('--no-notify', 'do not notify testers (requires --start/--end)')
+    .option('--no-self-check', 'invitation: skip the store-listing self-check')
+    .option('--countries <list>', 'public: comma-separated distribution country codes, e.g. CN,DE')
+    .option('--install-limit <n>', 'public: install cap (AGC default 100000; requires --start/--end)', parseIntFlag(1))
+    .option('--no-wait', 'do not wait for compilation (leaves the package unbound; cannot be used with --submit)')
+    .option('--poll-interval <s>', 'seconds between compile-status polls', parseIntFlag(1), 15)
+    .option('--wait-timeout <s>', 'max seconds to wait for compilation', parseIntFlag(1), 600)
+    .option('--initial-delay <s>', 'seconds to wait before the first compile poll', parseIntFlag(0), 0)
     .option('--distribute-mode <n>', 'package distribution mode', parseIntFlag(), 1)
     .option('--name <fileName>', 'override the uploaded file name')
     .option('--cn-mainland <n>', 'chineseMainlandFlag (0=no, 1=yes)', parseIntFlag(0, 1))
-    .option('--submit', 'submit the test version for review (otherwise stop after attaching)')
+    .option('--submit', 'submit the test version for review (otherwise stop after binding)')
     .action(
       withClient(async (client, opts, appId, file) => {
         const cfg: TestConfig = {
@@ -75,19 +113,29 @@ export function registerTestingCommands(program: Command): void {
           fileName: opts.name,
           cnMainland: opts.cnMainland as 0 | 1 | undefined,
           releaseType: opts.releaseType,
+          type: opts.type,
           testType: opts.testType,
           desc: opts.desc,
           distributeMode: opts.distributeMode,
+          startTime: opts.start,
+          endTime: opts.end,
+          groupIds: splitList(opts.groupIds),
+          notify: opts.notify === false ? false : undefined,
+          selfCheck: opts.selfCheck === false ? false : undefined,
+          countries: splitList(opts.countries),
+          installLimit: opts.installLimit,
+          compile: {
+            wait: opts.wait,
+            initialDelay: opts.initialDelay,
+            pollInterval: opts.pollInterval,
+            timeout: opts.waitTimeout,
+          },
           submit: !!opts.submit,
         };
         const summary = await runTest(client, cfg, progress);
         output(summary, () => {
           printKeyValue(summary as unknown as Record<string, unknown>);
-          success(
-            summary.submitted
-              ? 'Test version created and submitted for review.'
-              : 'Test version created and package attached (not submitted — pass --submit to submit).',
-          );
+          success(testResultMessage(summary));
         });
       }),
     );
@@ -109,7 +157,7 @@ export function registerTestingCommands(program: Command): void {
 
   test
     .command('add-package <appId> <file>')
-    .description('Upload a package and attach it to the app’s draft test version')
+    .description('Upload a test package and print its package id (bind it with `test update --pkg-id`)')
     .option('--distribute-mode <n>', 'package distribution mode', parseIntFlag(), 1)
     .option('--name <fileName>', 'override the uploaded file name')
     .option('--cn-mainland <n>', 'chineseMainlandFlag (0=no, 1=yes)', parseIntFlag(0, 1))
@@ -127,8 +175,8 @@ export function registerTestingCommands(program: Command): void {
           file: { fileName: opts.name ?? basename(file), objectId },
         });
         output({ objectId, ...res }, () => {
-          printKeyValue({ objectId });
-          success('Package attached to draft test version.');
+          printKeyValue({ objectId, packageId: res.pkgVersion?.[0] });
+          success('Package added. Once compiled, bind it with `agc test update --version-id … --pkg-id …`.');
         });
       }),
     );

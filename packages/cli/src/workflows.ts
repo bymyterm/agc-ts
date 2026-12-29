@@ -2,7 +2,9 @@ import { basename } from 'node:path';
 import type { AgcClient } from '@byterm/agc-sdk';
 import { PackageCompileState } from '@byterm/agc-sdk';
 import { assertMaterialOrientations, unwrapMaterial } from './materials';
+import { buildTestUpdate, findTestConfigIssues, resolveTestType, TEST_TYPES } from './test-plan';
 import type {
+  CompileWaitConfig,
   LangDeviceFiles,
   LangDeviceVideos,
   ReleaseConfig,
@@ -30,8 +32,14 @@ export interface ReleaseSummary {
 
 export interface TestSummary {
   appId: string;
-  versionId?: string;
+  versionId: string;
+  /** AGC test type: 3 = invitation, 4 = public. */
+  testType: number;
   objectId: string;
+  packageId: string;
+  compileState?: string;
+  /** False when the compile wait was skipped: bind later with `test update --pkg-id`. */
+  packageBound: boolean;
   submitted: boolean;
 }
 
@@ -180,6 +188,28 @@ async function buildVideoList(
   return { list, count };
 }
 
+/** Poll until the package has compiled; throws on failure or timeout. */
+async function waitForCompile(
+  client: AgcClient,
+  appId: string,
+  packageId: string,
+  compile: CompileWaitConfig | undefined,
+  log: Log,
+): Promise<string> {
+  log('Waiting for package to compile…');
+  const states = await client.publishing.waitForPackageCompile(
+    { appId, pkgIds: packageId },
+    {
+      initialDelayMs: (compile?.initialDelay ?? 0) * 1000,
+      pollIntervalMs: (compile?.pollInterval ?? 15) * 1000,
+      timeoutMs: (compile?.timeout ?? 600) * 1000,
+      onPoll: (s, elapsed) =>
+        log(`  …${Math.round(elapsed / 1000)}s: ${s.map((x) => `${x.pkgId}=${labelState(x.successStatus)}`).join(', ')}`),
+    },
+  );
+  return labelState(states[0]?.successStatus);
+}
+
 /** Run the production release workflow. */
 export async function runRelease(client: AgcClient, cfg: ReleaseConfig, log: Log): Promise<ReleaseSummary> {
   const appId = await resolveAppId(client, cfg);
@@ -257,18 +287,7 @@ export async function runRelease(client: AgcClient, cfg: ReleaseConfig, log: Log
   let compileState: string | undefined;
   const wait = cfg.compile?.wait ?? true;
   if (wait && packageId) {
-    log('Waiting for package to compile…');
-    const states = await client.publishing.waitForPackageCompile(
-      { appId, pkgIds: packageId },
-      {
-        initialDelayMs: (cfg.compile?.initialDelay ?? 0) * 1000,
-        pollIntervalMs: (cfg.compile?.pollInterval ?? 15) * 1000,
-        timeoutMs: (cfg.compile?.timeout ?? 600) * 1000,
-        onPoll: (s, elapsed) =>
-          log(`  …${Math.round(elapsed / 1000)}s: ${s.map((x) => `${x.pkgId}=${labelState(x.successStatus)}`).join(', ')}`),
-      },
-    );
-    compileState = labelState(states[0]?.successStatus);
+    compileState = await waitForCompile(client, appId, packageId, cfg.compile, log);
   }
 
   // Submit
@@ -294,17 +313,23 @@ export async function runRelease(client: AgcClient, cfg: ReleaseConfig, log: Log
 
 /** Run the test-version workflow. */
 export async function runTest(client: AgcClient, cfg: TestConfig, log: Log): Promise<TestSummary> {
+  const issues = findTestConfigIssues(cfg);
+  if (issues.length) {
+    throw new Error(`Invalid test settings:\n${issues.map((i) => `  ${i.path}: ${i.message}`).join('\n')}`);
+  }
   const appId = await resolveAppId(client, cfg);
   const fileName = cfg.fileName ?? basename(cfg.file);
+  const testType = resolveTestType(cfg);
 
   log(`Creating test version for app ${appId}…`);
-  const created = await client.testing.createVersion(appId, {
+  const { versionId } = await client.testing.createVersion(appId, {
     releaseType: cfg.releaseType ?? 6,
-    testType: cfg.testType,
+    testType,
     testDesc: cfg.desc,
-    onshelfSelfDetect: 1,
+    onshelfSelfDetect: testType === TEST_TYPES.public || cfg.selfCheck === false ? 0 : 1,
   });
-  const versionId = created.versionId;
+  if (!versionId) throw new Error('AGC did not return a versionId for the new test version.');
+  log(`  versionId ${versionId}`);
 
   log(`Uploading ${cfg.file}…`);
   const { objectId } = await client.upload.uploadFile({
@@ -314,19 +339,31 @@ export async function runTest(client: AgcClient, cfg: TestConfig, log: Log): Pro
     chineseMainlandFlag: cfg.cnMainland,
   });
 
-  log(`Attaching package (objectId ${objectId})…`);
-  await client.testing.addPackage(appId, {
+  log(`Adding package (objectId ${objectId})…`);
+  const added = await client.testing.addPackage(appId, {
     distributeMode: cfg.distributeMode ?? 1,
     file: { fileName, objectId },
   });
+  const packageId = added.pkgVersion?.[0];
+  if (!packageId) throw new Error('AGC did not return a package id (pkgVersion) for the added package.');
+  log(`  packageId ${packageId}`);
+
+  // AGC only accepts a compiled package, so without the wait it stays unbound.
+  const wait = cfg.compile?.wait ?? true;
+  const compileState = wait ? await waitForCompile(client, appId, packageId, cfg.compile, log) : undefined;
+
+  const update = buildTestUpdate(cfg, versionId, wait ? packageId : undefined);
+  if (Object.keys(update).length > 1) {
+    log(wait ? 'Binding package and test settings…' : 'Updating test settings…');
+    await client.testing.updateVersion(appId, update);
+  }
 
   let submitted = false;
   if (cfg.submit) {
-    if (!versionId) throw new Error('Cannot submit: AGC did not return a versionId.');
     log('Submitting test version for review…');
     await client.testing.submitVersion(appId, versionId);
     submitted = true;
   }
 
-  return { appId, versionId, objectId, submitted };
+  return { appId, versionId, testType, objectId, packageId, compileState, packageBound: wait, submitted };
 }
