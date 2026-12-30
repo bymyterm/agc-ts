@@ -5,7 +5,7 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
-## [Unreleased]
+## [0.9.0] - 2026-12-30
 
 ### Added
 
