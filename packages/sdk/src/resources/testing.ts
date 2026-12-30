@@ -97,6 +97,12 @@ export class TestingResource extends BaseResource {
     return checked('GET', '/app-test/v1/test-group/list', this.http.get<ListTestGroupsResponse>('/app-test/v1/test-group/list', { query: params, headers: { appId } }));
   }
 
+  /** PUT /app-test/v2/test-group — rename a test group (the name is all AGC lets you edit). */
+  updateGroup(appId: string, body: UpdateTestGroupBody): Promise<AgcResponse> {
+    const path = '/app-test/v2/test-group';
+    return checked('PUT', path, this.http.put(path, { body, headers: { appId } }));
+  }
+
   /** DELETE /app-test/v1/publish-api/test-group — delete a test group (`groupId` is a query param). */
   deleteGroup(appId: string, params: { groupId: string }): Promise<AgcResponse> {
     return checked('DELETE', '/app-test/v1/publish-api/test-group', this.http.delete('/app-test/v1/publish-api/test-group', { query: { groupId: params.groupId }, headers: { appId } }));
@@ -134,6 +140,19 @@ export class TestingResource extends BaseResource {
   /** POST /app-test/v1/invitation-code/action/stop — stop an invitation code. */
   stopInvitationCode(appId: string, body: StopInvitationCodeBody): Promise<AgcResponse> {
     return checked('POST', '/app-test/v1/invitation-code/action/stop', this.http.post('/app-test/v1/invitation-code/action/stop', { body, headers: { appId } }));
+  }
+
+  /**
+   * DELETE /app-test/v1/invitation-code — delete an invitation code. Not
+   * available to apps moved to AppTest, which use public links instead.
+   */
+  deleteInvitationCode(appId: string, params: { invitationCodeId: string }): Promise<AgcResponse> {
+    const path = '/app-test/v1/invitation-code';
+    return checked(
+      'DELETE',
+      path,
+      this.http.delete(path, { query: { invitationCodeId: params.invitationCodeId }, headers: { appId } }),
+    );
   }
 
   /** GET /app-test/v1/test-group/invitation-code — query a group's invitation code(s). */
@@ -376,6 +395,7 @@ export interface InvitationCodeInfo {
   invitationCode?: string;
   startTime?: number;
   endTime?: number;
+  /** 1 = active, 2 = no longer valid. */
   status?: number;
   invitedNum?: number;
   waitInviteNum?: number;
@@ -407,6 +427,14 @@ export interface PageInfo {
 
 /** Body for `createGroup`. */
 export interface CreateTestGroupBody {
+  groupName: string;
+  [key: string]: unknown;
+}
+
+/** Body for `updateGroup`. */
+export interface UpdateTestGroupBody {
+  groupId: string;
+  /** New name, max 50 characters. */
   groupName: string;
   [key: string]: unknown;
 }

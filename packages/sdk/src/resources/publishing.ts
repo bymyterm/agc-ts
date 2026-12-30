@@ -1,4 +1,5 @@
 import { BaseResource } from './base';
+import type { OpenTestInfo } from './testing';
 import { AgcError } from '../errors';
 import type { AgcResponse } from '../types';
 
@@ -253,6 +254,8 @@ export interface AppInfoResponse extends AgcResponse {
   auditInfo?: { auditOpinion?: string };
   languages?: LanguageInfo[];
   phasedReleaseInfo?: Record<string, unknown>;
+  /** Test window, groups and share link; returned for test versions (`releaseType` 6). */
+  openTestInfo?: OpenTestInfo;
 }
 
 export interface AppInfo {

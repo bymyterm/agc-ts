@@ -5,6 +5,24 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [Unreleased]
+
+### Added
+
+- `agc test info <appId> <versionId>` shows a test version's state, package,
+  test window, groups and share link, plus a ready-to-send invitation link
+  (share link + invitation code) for each usable code of its groups. SDK: `AppInfoResponse` now types
+  `openTestInfo`.
+- `agc test rename-group` and `agc test delete-code` (SDK: `testing.updateGroup`
+  and `testing.deleteInvitationCode`).
+- Plain options for commands that only took JSON: `test create-group --name`,
+  `test invite --group --days --limit`, `test groups --page --page-size`.
+
+### Changed
+
+- `test create-group` prints the new group's id, and `test invite-code` shows a
+  table with status, validity and invitations left.
+
 ## [0.9.0] - 2026-12-30
 
 ### Added

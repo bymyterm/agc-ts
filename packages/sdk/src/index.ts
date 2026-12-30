@@ -87,6 +87,7 @@ export type {
   PageInfo,
   CreateTestGroupBody,
   CreateTestGroupResponse,
+  UpdateTestGroupBody,
   ListTestGroupsParams,
   ListTestGroupsResponse,
   AddTestMembersBody,

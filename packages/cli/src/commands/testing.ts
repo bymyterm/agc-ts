@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 import { InvalidArgumentError, Option, type Command } from 'commander';
+import { AgcApiError, AgcError, type AgcClient } from '@byterm/agc-sdk';
 import type {
   AddTestMembersBody,
   CreateTestGroupBody,
@@ -11,6 +12,7 @@ import type {
   OpenTestInfo,
   StopInvitationCodeBody,
   StopTestVersionBody,
+  TestGroupInfo,
   UpdateEffectiveVersionBody,
   UpdateOpenTestBody,
   UpdateTestVersionBody,
@@ -18,7 +20,9 @@ import type {
 import { withClient, parseData, parseIntFlag, dataHelp, withConfig, splitList, rejectMixedData, requireFlag, requireParsed, toEpochMs } from '../run';
 import { confirmAction } from '../confirm';
 import { note, output, printKeyValue, printTable, progress, success } from '../output';
+import { TEST_TYPES } from '../test-plan';
 import { runTest, type TestSummary } from '../workflows';
+import { labelState, TEST_STATE } from './publishing';
 import { registerValidateCommand } from './validate';
 import type { TestConfig } from '../config-schema';
 
@@ -27,6 +31,85 @@ function fullPhasedFlag(value: string): number {
   if (value === 'full') return 1;
   if (value === 'phased') return 2;
   throw new InvalidArgumentError(`must be "full" or "phased" (got "${value}")`);
+}
+
+/** Invitation-code states. */
+const CODE_STATUS: Record<number, string> = { 1: 'active', 2: 'expired or stopped' };
+
+/** Commander argParser: a test group name within AGC's 50-character limit. */
+function groupName(value: string): string {
+  const name = value.trim();
+  if (!name || name.length > 50) throw new InvalidArgumentError('must be 1-50 characters');
+  return name;
+}
+
+/** AGC's "The versionId of application is null": unknown or deleted version. */
+const NO_SUCH_VERSION = 204144755;
+
+/** Epoch ms as local time with its UTC offset, e.g. `2026-12-30 17:00 +08:00`. */
+function formatTime(ms: unknown): string | undefined {
+  if (!ms) return undefined;
+  const date = new Date(Number(ms));
+  if (Number.isNaN(date.getTime())) return String(ms);
+  const offset = -date.getTimezoneOffset();
+  const local = new Date(date.getTime() + offset * 60_000).toISOString();
+  const pad = (n: number) => String(Math.trunc(n)).padStart(2, '0');
+  const zone = `${offset < 0 ? '-' : '+'}${pad(Math.abs(offset) / 60)}:${pad(Math.abs(offset) % 60)}`;
+  return `${local.slice(0, 10)} ${local.slice(11, 16)} ${zone}`;
+}
+
+interface InvitationLink {
+  groupId: string;
+  groupName?: unknown;
+  invitationCode: string;
+  link: string;
+  endTime?: number;
+  /** Invitations left on this code. */
+  waitInviteNum?: number;
+}
+
+/**
+ * Links that join a group and open the test in one step: the version's share
+ * link plus each usable code (active, inside its validity window, invitations
+ * left) of the attached groups. A failed lookup is reported, not thrown: apps
+ * moved to AppTest use public links instead of invitation codes.
+ */
+async function findInvitationLinks(
+  client: AgcClient,
+  appId: string,
+  shareLink: string,
+  groups: TestGroupInfo[],
+): Promise<{ links: InvitationLink[]; errors: string[] }> {
+  const links: InvitationLink[] = [];
+  const errors: string[] = [];
+  const now = Date.now();
+  for (const group of groups) {
+    const { groupId } = group;
+    if (!groupId || group.bind === 0) continue;
+    try {
+      const res = await client.testing.getGroupInvitationCode(appId, { groupId });
+      for (const code of res.invitationCodes ?? []) {
+        const usable =
+          code.status === 1 &&
+          (!code.startTime || code.startTime <= now) &&
+          (!code.endTime || code.endTime > now) &&
+          code.waitInviteNum !== 0;
+        if (!code.invitationCode || !usable) continue;
+        links.push({
+          groupId,
+          groupName: group.groupName,
+          invitationCode: code.invitationCode,
+          link: `${shareLink}${shareLink.includes('?') ? '&' : '?'}invitationCode=${encodeURIComponent(code.invitationCode)}`,
+          endTime: code.endTime,
+          waitInviteNum: code.waitInviteNum,
+        });
+      }
+    } catch (err) {
+      if (!(err instanceof AgcError)) throw err;
+      errors.push(`group ${groupId}: ${err.message}`);
+    }
+  }
+  return { links, errors };
 }
 
 /** Closing line for the test workflow, including the next step when one is needed. */
@@ -140,6 +223,85 @@ export function registerTestingCommands(program: Command): void {
       }),
     );
 
+  // ---- Inspect --------------------------------------------------------------
+  test
+    .command('info <appId> <versionId>')
+    .description('Show a test version: state, package, test window, groups, share and invitation links')
+    .action(
+      withClient(async (client, _opts, appId, versionId) => {
+        // app-info has the test settings; only the version list has the package.
+        const [info, versions] = await Promise.all([
+          client.publishing.getAppInfo({ appId, releaseType: 6, versionId }).catch((err) => {
+            if (!(err instanceof AgcApiError) || err.code !== NO_SUCH_VERSION) throw err;
+            throw new AgcApiError(
+              `App ${appId} has no test version ${versionId} (it may have been deleted). List versions with: agc app versions --app-id ${appId}`,
+              err.code,
+              err.method,
+              err.url,
+              err.response,
+            );
+          }),
+          client.publishing.listVersions({ appId }),
+        ]);
+        const version = versions.versionList?.find((v) => String(v.versionId) === versionId);
+        const settings = info.openTestInfo;
+        const task = settings?.testTaskInfo;
+        const groups = task?.groupInfos ?? [];
+        const shareLink = task?.shareLink ?? settings?.shareLink;
+        const invitations =
+          typeof shareLink === 'string' && shareLink
+            ? await findInvitationLinks(client, appId, shareLink, groups)
+            : { links: [], errors: [] };
+        const raw = {
+          ...info,
+          version,
+          invitationLinks: invitations.links,
+          ...(invitations.errors.length ? { invitationLinkErrors: invitations.errors } : {}),
+        };
+        output(raw, () => {
+          const packages = (version?.packageList ?? []) as Array<Record<string, unknown>>;
+          const type = Object.entries(TEST_TYPES).find(([, code]) => code === version?.testType)?.[0];
+          const state = (version?.state ?? info.appInfo?.releaseState) as number | undefined;
+          printKeyValue({
+            Version: versionId,
+            State: labelState(state, TEST_STATE),
+            Type: type ?? version?.testType,
+            Description: settings?.testDesc,
+            Package: packages.length
+              ? packages
+                  .map((p) => `${p.versionName ?? '?'} (code ${p.versionCode ?? '?'}, build ${p.buildVersion ?? '?'})`)
+                  .join(', ')
+              : version && 'none bound',
+            Start: formatTime(settings?.startTime),
+            End: formatTime(settings?.endTime),
+            'Notify testers': task?.needNotify === undefined ? undefined : task.needNotify ? 'yes' : 'no',
+            'Install limit': task?.publicTestInstallLimit,
+            'Share link': shareLink,
+          });
+          if (groups.length) {
+            note('\nGroups:');
+            const rows = groups.map((g) => ({ ...g, bind: g.bind === undefined ? undefined : g.bind ? 'yes' : 'no' }));
+            printTable(rows, [
+              { key: 'groupId' },
+              { key: 'groupName' },
+              { key: 'addedTesterNum', header: 'testers' },
+              { key: 'bind', header: 'attached' },
+            ]);
+          }
+          // Printed as plain lines: a table would wrap or widen around the URLs.
+          for (const l of invitations.links) {
+            const details = [
+              l.endTime && `valid until ${formatTime(l.endTime)}`,
+              l.waitInviteNum !== undefined && `${l.waitInviteNum} invitations left`,
+            ].filter(Boolean);
+            note(`\nInvitation link for ${l.groupName ?? l.groupId}${details.length ? ` (${details.join(', ')})` : ''}:`);
+            process.stdout.write(`${l.link}\n`);
+          }
+          for (const e of invitations.errors) note(`\nCould not look up invitation codes for ${e}`);
+        });
+      }),
+    );
+
   // ---- Primitives ---------------------------------------------------------
   test
     .command('new-version <appId>')
@@ -210,38 +372,76 @@ export function registerTestingCommands(program: Command): void {
   test
     .command('groups <appId>')
     .description('List test groups')
+    .option('--page <n>', 'page number (default 1)', parseIntFlag(1))
+    .option('--page-size <n>', 'page size (default 10)', parseIntFlag(1))
     .option('-d, --data <json>', dataHelp('query params'))
     .action(
       withClient(async (client, opts, appId) => {
-        const res = await client.testing.listGroups(appId, parseData(opts.data) as ListTestGroupsParams);
+        rejectMixedData(opts, ['page', 'pageSize']);
+        const params: ListTestGroupsParams = opts.data
+          ? (parseData(opts.data) as ListTestGroupsParams)
+          : { current: opts.page, pageSize: opts.pageSize };
+        const res = await client.testing.listGroups(appId, params);
         output(res, () => {
           const list = (res.groups ?? res.groupList ?? res.list ?? []) as Array<Record<string, unknown>>;
           printTable(list);
+          const page = res.pageInfo;
+          if (page && page.totalPage > 1) {
+            note(`page ${page.current}/${page.totalPage}, ${page.totalRecord} groups in total (use --page / --page-size)`);
+          }
         });
       }),
     );
 
   test
     .command('create-group <appId>')
-    .description('Create a test group (body from --data)')
-    .requiredOption('-d, --data <json>', dataHelp('group payload'))
+    .description('Create a test group')
+    .option('--name <name>', 'group name (max 50 characters)', groupName)
+    .option('-d, --data <json>', dataHelp('raw group payload'))
     .action(
       withClient(async (client, opts, appId) => {
-        const res = await client.testing.createGroup(appId, parseData(opts.data) as CreateTestGroupBody);
-        output(res, () => success('Test group created.'));
+        rejectMixedData(opts, ['name']);
+        const body: CreateTestGroupBody = opts.data
+          ? (parseData(opts.data) as CreateTestGroupBody)
+          : { groupName: requireFlag(opts, 'name') };
+        const res = await client.testing.createGroup(appId, body);
+        output(res, () => success(`Test group created${res.groupId ? `: ${res.groupId}` : ''}.`));
+      }),
+    );
+
+  test
+    .command('rename-group <appId>')
+    .description('Rename a test group')
+    .requiredOption('--group <groupId>', 'test group id')
+    .requiredOption('--name <name>', 'new name (max 50 characters)', groupName)
+    .action(
+      withClient(async (client, opts, appId) => {
+        const res = await client.testing.updateGroup(appId, { groupId: opts.group, groupName: opts.name });
+        output(res, () => success(`Test group ${opts.group} renamed to "${opts.name}".`));
       }),
     );
 
   test
     .command('invite <appId>')
-    .description('Generate an invitation code (body from --data)')
-    .requiredOption('-d, --data <json>', dataHelp('invitation payload'))
+    .description('Generate an invitation code for a test group')
+    .option('--group <groupId>', 'test group id')
+    .option('--days <n>', 'how many days the code is valid (max 30)', parseIntFlag(1, 30))
+    .option('--limit <n>', 'how many people can use it (max 10000)', parseIntFlag(1, 10_000))
+    .option('-d, --data <json>', dataHelp('raw invitation payload'))
     .action(
       withClient(async (client, opts, appId) => {
-        const res = await client.testing.generateInvitationCode(appId, parseData(opts.data) as GenerateInvitationCodeBody);
+        rejectMixedData(opts, ['group', 'days', 'limit']);
+        const body: GenerateInvitationCodeBody = opts.data
+          ? (parseData(opts.data) as GenerateInvitationCodeBody)
+          : {
+              groupId: requireFlag(opts, 'group'),
+              invitationCodeValidDays: requireParsed(opts, 'days'),
+              invitationCodeInviteLimit: requireParsed(opts, 'limit'),
+            };
+        const res = await client.testing.generateInvitationCode(appId, body);
         output(res, () => {
           success('Invitation code generated.');
-          if (Object.keys(res as object).length) printKeyValue(res as Record<string, unknown>);
+          printKeyValue({ invitationCode: res.invitationCode, invitationCodeId: res.invitationCodeId });
         });
       }),
     );
@@ -482,7 +682,25 @@ export function registerTestingCommands(program: Command): void {
     .action(
       withClient(async (client, opts, appId) => {
         const res = await client.testing.getGroupInvitationCode(appId, { groupId: opts.group });
-        output(res, () => printKeyValue(res as Record<string, unknown>));
+        output(res, () =>
+          printTable(
+            (res.invitationCodes ?? []).map((c) => ({
+              ...c,
+              status: labelState(c.status, CODE_STATUS),
+              startTime: formatTime(c.startTime),
+              endTime: formatTime(c.endTime),
+            })),
+            [
+              { key: 'id' },
+              { key: 'invitationCode' },
+              { key: 'status' },
+              { key: 'startTime', header: 'valid from' },
+              { key: 'endTime', header: 'valid until' },
+              { key: 'invitedNum', header: 'invited' },
+              { key: 'waitInviteNum', header: 'left' },
+            ],
+          ),
+        );
       }),
     );
 
@@ -501,6 +719,19 @@ export function registerTestingCommands(program: Command): void {
         await confirmAction(`Stop invitation code ${body.invitationCodeId} of app ${appId}?`, opts.yes);
         const res = await client.testing.stopInvitationCode(appId, body);
         output(res, () => success('Invitation code stopped.'));
+      }),
+    );
+
+  test
+    .command('delete-code <appId>')
+    .description('Delete an invitation code (not available to apps moved to AppTest)')
+    .requiredOption('--code-id <id>', 'invitation code id (from `test invite-code`)')
+    .option('-y, --yes', 'skip the confirmation prompt')
+    .action(
+      withClient(async (client, opts, appId) => {
+        await confirmAction(`Delete invitation code ${opts.codeId} of app ${appId}?`, opts.yes);
+        const res = await client.testing.deleteInvitationCode(appId, { invitationCodeId: opts.codeId });
+        output(res, () => success('Invitation code deleted.'));
       }),
     );
 

@@ -24,7 +24,7 @@ const RELEASE_STATE: Record<number, string> = {
   13: 'pre-review failed',
 };
 /** The same codes mean different things for test versions (`releaseType` 6). */
-const TEST_STATE: Record<number, string> = {
+export const TEST_STATE: Record<number, string> = {
   0: 'testing',
   1: 'rejected',
   2: 'stopped by AppGallery',
@@ -45,7 +45,7 @@ const REVIEW_STATE: Record<number, string> = {
 };
 
 /** Render a state code as `label (code)` when known, else just the raw code. */
-function labelState(code: number | undefined, map: Record<number, string>): string {
+export function labelState(code: number | undefined, map: Record<number, string>): string {
   if (code == null) return '—';
   const label = map[code];
   return label ? `${label} (${code})` : String(code);

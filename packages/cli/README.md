@@ -515,6 +515,7 @@ workflow above; the commands here are the individual steps.
 | Command | Args / Options | Description |
 | --- | --- | --- |
 | `test create <appId> <file>` | (workflow — see above) | Create version + upload + compile + bind [+ submit] |
+| `test info <appId> <versionId>` | | Show a test version: state, package, test window, groups, share link, and an invitation link for each usable invitation code |
 | `test new-version <appId>` | `-d, --data <json>` (required) | Create a test version (returns `versionId`) |
 | `test add-package <appId> <file>` | `--distribute-mode <n>`, `--name`, `--cn-mainland` | Upload a test package and print its package id (bind it with `test update --pkg-id`) |
 | `test submit <appId> <versionId>` | `-y, --yes` | Submit a test version for review |
@@ -524,16 +525,18 @@ workflow above; the commands here are the individual steps.
 | `test detect-report <appId>` | `--version-id` (required) | Query the listing self-check report |
 | `test open-test <appId>` | `--version-id`, `--start <ms>`, `--end <ms>`, `--install-limit <n>`, `--group-ids a,b`, `-d, --data` | Update an open test's window / quota / group bindings |
 | `test promote <appId>` | `--version-id`, `--type full\|phased`, `--release-time <ms>`, `--phased-start/--phased-end/--phased-percent/--phased-desc`, `-d, --data`, `-y, --yes` | Promote the active test version to a full/phased release |
-| `test groups <appId>` | `-d, --data <json>` | List test groups |
-| `test create-group <appId>` | `-d, --data <json>` (required) | Create a test group |
+| `test groups <appId>` | `--page`, `--page-size`, `-d, --data` | List test groups |
+| `test create-group <appId>` | `--name <name>`, `-d, --data` | Create a test group (prints its id) |
+| `test rename-group <appId>` | `--group <groupId>`, `--name <name>` (both required) | Rename a test group |
 | `test delete-group <appId>` | `--group <groupId>`, `-d, --data`, `-y, --yes` | Delete a test group |
 | `test members <appId>` | `--group`, `--account`, `--nick-name`, `--add-way`, `--order-add`, `--order-install`, `--page`, `--page-size`, `-d, --data` | List test group members |
 | `test add-members <appId>` | `--group`, `--account`, `--nick-name`, `-d, --data` | Add a member to a test group (one per call) |
 | `test remove-members <appId>` | `--group`, `--tester-ids a,b`, `-d, --data`, `-y, --yes` | Remove members from a test group |
 | `test notify <appId>` | `--group`, `--tester-ids a,b`, `-d, --data` | Send test invitation notifications |
-| `test invite <appId>` | `-d, --data <json>` (required) | Generate an invitation code |
+| `test invite <appId>` | `--group`, `--days <1-30>`, `--limit <1-10000>`, `-d, --data` | Generate an invitation code |
 | `test invite-code <appId>` | `--group <groupId>` (required) | Query a group's invitation code(s) |
 | `test stop-code <appId>` | `--code-id <id>`, `-d, --data`, `-y, --yes` | Stop an invitation code |
+| `test delete-code <appId>` | `--code-id <id>` (required), `-y, --yes` | Delete an invitation code (not for apps moved to AppTest) |
 | `test feedback <appId>` | `--start`, `--end`, `--versions a,b`, `--models a,b`, `--page`, `--page-size`, `-d, --data` | List tester feedback (last year by default) |
 | `test feedback-filters <appId>` | | List the versions, models and devices feedback can be filtered by |
 | `test delete-feedback <appId> <problemId> <testerId>` | `--remove-tester`, `-y, --yes` | Delete a piece of feedback, optionally with its tester |

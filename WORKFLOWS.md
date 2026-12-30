@@ -352,6 +352,12 @@ agc test create 1234567890 ./entry.app --type public --desc "open beta" \
 }
 ```
 
+To check what AGC stored (state, package, window, groups):
+
+```bash
+agc test info 1234567890 1991…
+```
+
 ### Equivalent manual steps
 
 ```bash
