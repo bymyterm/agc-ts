@@ -2,7 +2,7 @@
 
 A typed Node.js + TypeScript client for the **AppGallery Connect (AGC) API**,
 using **Service Account** authentication. Part of the
-[`agc-ts`](https://gitcode.com/term-app/agc-ts) monorepo — see also
+[`agc-ts`](https://github.com/bymyterm/agc-ts) monorepo — see also
 [`@byterm/agc-cli`](https://www.npmjs.com/package/@byterm/agc-cli) for the
 command-line tool.
 

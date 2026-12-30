@@ -14,11 +14,11 @@
   "author": "Term",
   "repository": {
     "type": "git",
-    "url": "git+https://gitcode.com/term-app/agc-ts.git",
+    "url": "git+https://github.com/bymyterm/agc-ts.git",
     "directory": "packages/cli"
   },
-  "homepage": "https://gitcode.com/term-app/agc-ts#readme",
-  "bugs": "https://gitcode.com/term-app/agc-ts/issues",
+  "homepage": "https://github.com/bymyterm/agc-ts#readme",
+  "bugs": "https://github.com/bymyterm/agc-ts/issues",
   "main": "dist/lib.js",
   "types": "dist/lib.d.ts",
   "exports": {

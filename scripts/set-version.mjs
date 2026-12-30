@@ -108,8 +108,4 @@ for (const { rel, path, pkg } of pkgs) {
 console.log('\nNext:');
 console.log('  1. add a CHANGELOG.md entry');
 console.log('  2. pnpm install && pnpm build && pnpm -r typecheck');
-console.log(
-  version.includes('-')
-    ? '  3. pnpm build && pnpm -r publish --tag next   # prerelease — keep it off latest'
-    : '  3. pnpm release',
-);
+console.log(`  3. commit, tag v${version} and push --follow-tags — GitHub Actions publishes it`);

@@ -7,15 +7,25 @@ publish time.
 
 Both are published as **public, scoped** npm packages under the `byterm` org.
 
-## Prerequisites
+Publishing runs in GitHub Actions
+([`publish.yml`](.github/workflows/publish.yml)) when a `v*` tag is pushed. It
+uses npm **trusted publishing** (OIDC), so there is no npm token to store or
+rotate.
 
-- npm auth with publish rights: `npm whoami`, or a **granular access token
-  with 2FA-bypass** configured in `~/.npmrc` (required when the account
-  enforces 2FA for publish — the interactive OTP prompt breaks
-  `pnpm -r publish`).
-- Your npm account must be a member of the **`byterm` org** with publish
-  permission (both packages publish under the `@byterm` scope).
-- A clean working tree on the release commit.
+## One-time setup
+
+Each package must trust the workflow. Someone with publish rights to the
+`byterm` org and 2FA enabled runs this once per package (needs npm >= 11.15):
+
+```bash
+npm login
+npx npm@latest trust github @byterm/agc-sdk --repo bymyterm/agc-ts --file publish.yml --allow-publish
+npx npm@latest trust github @byterm/agc-cli --repo bymyterm/agc-ts --file publish.yml --allow-publish
+```
+
+Or on npmjs.com: package → Settings → Trusted publishing. npm drops a new
+configuration that hasn't published within 2 days. The workflow's file name and
+each package's `repository.url` must keep matching, or publishing fails.
 
 ## Steps
 
@@ -46,30 +56,35 @@ Both are published as **public, scoped** npm packages under the `byterm` org.
    # inspect: @byterm/agc-cli's package.json should show  "@byterm/agc-sdk": "^0.2.0"
    ```
 
-4. **Publish** (pnpm publishes in dependency order — SDK first, then CLI):
-
-   ```bash
-   pnpm release            # = pnpm build && pnpm -r publish
-   # prerelease (1.0.0-rc.1, …): keep it off `latest` —
-   pnpm build && pnpm -r publish --tag next
-   # to bypass git cleanliness checks:    pnpm -r publish --no-git-checks
-   ```
-
-5. **Tag and push.** Publish deliberately happens *before* the commit/tag, so
-   a failed publish never leaves a version tag pointing at unpublished code:
+4. **Commit, tag and push.** The tag starts the publish workflow:
 
    ```bash
    git commit -am "Release v0.2.0"
    git tag -a v0.2.0 -m "Release v0.2.0"   # annotated — lightweight tags are NOT pushed by --follow-tags
    git push --follow-tags
+   gh run watch                            # follow the publish
    ```
 
-## ⚠️ Always publish with pnpm, never `npm publish`
+   The workflow checks that the tag matches all three versions, builds, and
+   publishes the SDK, then the CLI. If it fails partway, fix the cause and re-run
+   it: versions already on npm are skipped.
+
+### Publishing by hand
+
+Only if Actions is unavailable. Needs npm auth with publish rights to `byterm`:
+
+```bash
+pnpm release            # = pnpm build && pnpm -r publish
+# prerelease (1.0.0-rc.1, …): pnpm build && pnpm -r publish --tag next
+```
+
+## ⚠️ Never run `npm publish` in a package directory
 
 The `workspace:^` dependency is only understood by pnpm. **`pnpm publish` /
 `pnpm pack` rewrite it** to a real semver range (`^0.2.0`); plain
 `npm publish` / `npm pack` leave the literal string `workspace:^` in the
-tarball, producing a broken package that cannot be installed.
+tarball, producing a broken package that cannot be installed. (The workflow runs
+`npm publish` on tarballs that pnpm has already packed, which is safe.)
 
 ## Versioning policy
 
