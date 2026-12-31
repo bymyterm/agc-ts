@@ -7,6 +7,7 @@ import { ExitCode, handleError } from './output';
 import { registerAuthCommands } from './commands/auth';
 import { registerReleaseCommands } from './commands/release';
 import { registerPublishingCommands } from './commands/publishing';
+import { registerAgreementCommands } from './commands/agreement';
 import { registerProvisioningCommands } from './commands/provisioning';
 import { registerTestingCommands } from './commands/testing';
 import { registerReportsCommands } from './commands/reports';
@@ -39,6 +40,7 @@ program
 registerAuthCommands(program);
 registerReleaseCommands(program);
 registerPublishingCommands(program);
+registerAgreementCommands(program);
 registerProvisioningCommands(program);
 registerTestingCommands(program);
 registerReportsCommands(program);

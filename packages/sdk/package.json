@@ -32,6 +32,7 @@
     "build": "tsc -p tsconfig.json",
     "clean": "rm -rf dist",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.mjs",
     "prepublishOnly": "pnpm run clean && pnpm run build"
   },
   "devDependencies": {

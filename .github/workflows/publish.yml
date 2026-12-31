@@ -39,6 +39,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm typecheck
+      - run: pnpm test
 
       # pnpm packs (it rewrites workspace:^ to a real range); npm publishes the
       # tarballs, because trusted publishing needs npm >= 11.5.1.

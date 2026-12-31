@@ -174,6 +174,7 @@ The domain must match the project's configured data-processing location.
 pnpm --filter @byterm/agc-sdk build      # compile SDK
 pnpm --filter @byterm/agc-cli dev        # run CLI via ts-node (e.g. append: -c key.json auth whoami)
 pnpm -r typecheck                 # typecheck both packages
+pnpm test                         # build and run the tests (against a local mock server, never AGC)
 ```
 
 ## Publishing

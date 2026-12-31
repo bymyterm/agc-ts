@@ -43,7 +43,8 @@ each package's `repository.url` must keep matching, or publishing fails.
 
    ```bash
    pnpm build
-   pnpm -r typecheck
+   pnpm typecheck
+   pnpm test
    node packages/cli/dist/index.js --version
    ```
 
@@ -65,7 +66,7 @@ each package's `repository.url` must keep matching, or publishing fails.
    gh run watch                            # follow the publish
    ```
 
-   The workflow checks that the tag matches all three versions, builds, and
+   The workflow checks that the tag matches all three versions, builds, tests, and
    publishes the SDK, then the CLI. If it fails partway, fix the cause and re-run
    it: versions already on npm are skipped.
 

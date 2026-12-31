@@ -93,8 +93,9 @@ export interface ReleaseLanguageInfo {
 }
 
 /**
- * Review-support info, applied via `app-info` before the compile wait so the
- * review team sees it. Field names map to the AGC `appRemark` /
+ * Review-support info, so the review team sees it. Releases apply it via
+ * `app-info` before the compile wait; tests set it on the test version
+ * (`extInfo`) before submitting. Field names map to the AGC `appRemark` /
  * `testUserName` / `testUserPassword` fields.
  */
 export interface ReleaseReviewInfo {
@@ -171,6 +172,8 @@ export interface TestConfig {
   countries?: string[];
   /** Install cap (public tests; AGC default 100,000). Requires `startTime`/`endTime`. */
   installLimit?: number;
+  /** Review-support info (remark / demo account) set on the test version before submitting. */
+  review?: ReleaseReviewInfo;
   /** Compile-wait tuning. The package can only be bound once compiled. */
   compile?: CompileWaitConfig;
   /** Submit the test version for review at the end. Default `false`. */

@@ -5,6 +5,25 @@ versioned in lockstep (one version covers both). Format follows
 [Keep a Changelog](https://keepachangelog.com/); pre-1.0, minor bumps may
 include breaking changes.
 
+## [Unreleased]
+
+### Added
+
+- `.agc/test.*` takes a `review` block (`remark`, `testUserName`,
+  `testUserPassword`), saved on the test version before it is submitted.
+- `agc app release-time` reschedules a version, or releases it on approval.
+- `agc app delete-language` removes a language from the store listing.
+- `agc app update-info --privacy-url` sets the privacy policy URL.
+- `agc device delete`.
+- `agc agreement list | create | update | submit` for privacy policies and user
+  agreements hosted by Huawei. It refuses data copied from masked output.
+- SDK: types for the on-shelf-time, agreement and device-delete calls.
+- An automated test suite (`pnpm test`), run in CI and before publishing.
+
+### Fixed
+
+- The root `pnpm clean` script failed with pnpm 11.
+
 ## [0.10.0] - 2026-12-30
 
 ### Added

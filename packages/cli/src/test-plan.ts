@@ -1,11 +1,23 @@
 import type { OpenTestInfo, UpdateTestVersionBody } from '@byterm/agc-sdk';
-import type { TestConfig } from './config-schema';
+import type { ReleaseReviewInfo, TestConfig } from './config-schema';
 
 /** AGC `testType` values behind the friendly `type` names. */
 export const TEST_TYPES = { invitation: 3, public: 4 } as const;
 
 /** AGC's limit on `testDesc`. */
 const MAX_DESC_LENGTH = 50;
+
+/** AGC's limits on the review-support fields. */
+const MAX_REVIEW_LENGTH = { remark: 300, testUserName: 128, testUserPassword: 128 } as const;
+
+/** Map a config's `review` block onto AGC field names. */
+export function buildReviewBody(review: ReleaseReviewInfo = {}): Record<string, string> {
+  const body: Record<string, string> = {};
+  if (review.remark !== undefined) body.appRemark = review.remark;
+  if (review.testUserName !== undefined) body.testUserName = review.testUserName;
+  if (review.testUserPassword !== undefined) body.testUserPassword = review.testUserPassword;
+  return body;
+}
 
 /** Effective AGC `testType`: explicit `testType`, else `type`, else invitation. */
 export function resolveTestType(cfg: Pick<TestConfig, 'type' | 'testType'>): number {
@@ -65,6 +77,11 @@ export function findTestConfigIssues(cfg: TestConfig): Array<{ path: string; mes
     add('startTime', 'startTime and endTime are required when setting groupIds, installLimit or notify');
   }
 
+  for (const [key, max] of Object.entries(MAX_REVIEW_LENGTH)) {
+    const length = cfg.review?.[key as keyof ReleaseReviewInfo]?.length ?? 0;
+    if (length > max) add(`review.${key}`, `must be at most ${max} characters (got ${length})`);
+  }
+
   if (cfg.submit && cfg.compile?.wait === false) {
     add('submit', 'cannot submit without waiting for compilation — the package is only bound once compiled');
   }
@@ -75,6 +92,8 @@ export function findTestConfigIssues(cfg: TestConfig): Array<{ path: string; mes
 export function buildTestUpdate(cfg: TestConfig, versionId: string, pkgId?: string): UpdateTestVersionBody {
   const body: UpdateTestVersionBody = { versionId };
   if (pkgId) body.pkgId = pkgId;
+  const extInfo = buildReviewBody(cfg.review);
+  if (Object.keys(extInfo).length) body.extInfo = extInfo;
   if (cfg.countries?.length) body.distCountryList = cfg.countries.join(',');
 
   if (cfg.startTime !== undefined && cfg.endTime !== undefined) {

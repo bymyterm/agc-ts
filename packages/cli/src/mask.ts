@@ -24,6 +24,11 @@ const SECRET_KEY =
 const PII_KEY =
   /(e?mail|phone(?!_?(type|model|os))|mobile|(^|_)tel$|qq|account|id_?number|entity_?name|developer_?name|review_?name|user_?name|real_?name|contact|id_?card|passport|license)/i;
 
+/** Whether text contains masked output, i.e. was copied from a run without `--no-mask`. */
+export function hasMaskedValues(text: string): boolean {
+  return text.includes('••••');
+}
+
 /** Placeholder for a fully redacted value (fixed length — no size hint). */
 const REDACTED = '••••••';
 

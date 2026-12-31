@@ -135,6 +135,18 @@ export function printKeyValue(obj: Record<string, unknown>, order?: string[]): v
   process.stdout.write(table.toString() + '\n');
 }
 
+/** Epoch ms as local time with its UTC offset, e.g. `2026-12-30 17:00 +08:00`. */
+export function formatTime(ms: unknown): string | undefined {
+  if (!ms) return undefined;
+  const date = new Date(Number(ms));
+  if (Number.isNaN(date.getTime())) return String(ms);
+  const offset = -date.getTimezoneOffset();
+  const local = new Date(date.getTime() + offset * 60_000).toISOString();
+  const pad = (n: number) => String(Math.trunc(n)).padStart(2, '0');
+  const zone = `${offset < 0 ? '-' : '+'}${pad(Math.abs(offset) / 60)}:${pad(Math.abs(offset) % 60)}`;
+  return `${local.slice(0, 10)} ${local.slice(11, 16)} ${zone}`;
+}
+
 /** Format and print an error, then set a non-zero exit code. */
 export function handleError(err: unknown): void {
   if (jsonMode) {

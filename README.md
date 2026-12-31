@@ -164,6 +164,7 @@ JWT 会被网关以 401 `client token auth failed` 拒绝）——通过
 pnpm --filter @byterm/agc-sdk build      # 编译 SDK
 pnpm --filter @byterm/agc-cli dev        # 通过 ts-node 运行 CLI（例如追加：-c key.json auth whoami）
 pnpm -r typecheck                 # 对两个包做类型检查
+pnpm test                         # 构建并运行测试（使用本地模拟服务器，不会访问 AGC）
 ```
 
 ## 发布

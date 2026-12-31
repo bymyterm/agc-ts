@@ -147,7 +147,7 @@ export class PublishingResource extends BaseResource {
   }
 
   /** PUT /publish/v2/on-shelf-time — update a version's on-shelf time. */
-  updateOnShelfTime(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
+  updateOnShelfTime(appId: string, body: UpdateOnShelfTimeBody): Promise<AgcResponse> {
     return this.http.put('/publish/v2/on-shelf-time', { query: { appId }, body });
   }
 
@@ -198,22 +198,22 @@ export class PublishingResource extends BaseResource {
   // ---- Agreements ---------------------------------------------------------
 
   /** POST /publish/v2/agreement/list — list user or privacy-policy agreements. */
-  listAgreements(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v2/agreement/list', { body, headers: { appId } });
+  listAgreements(appId: string, body: ListAgreementsBody): Promise<AgreementListResponse> {
+    return this.http.post<AgreementListResponse>('/publish/v2/agreement/list', { body, headers: { appId } });
   }
 
-  /** POST /publish/v2/agreement — create an agreement. */
-  createAgreement(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.post('/publish/v2/agreement', { body, headers: { appId } });
+  /** POST /publish/v2/agreement — create a user agreement (AGC documents no way to create a privacy policy). */
+  createAgreement(appId: string, body: Record<string, unknown>): Promise<AgreementIdResponse> {
+    return this.http.post<AgreementIdResponse>('/publish/v2/agreement', { body, headers: { appId } });
   }
 
   /** PUT /publish/v2/agreement — update an agreement. */
-  updateAgreement(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
-    return this.http.put('/publish/v2/agreement', { body, headers: { appId } });
+  updateAgreement(appId: string, body: Record<string, unknown>): Promise<AgreementIdResponse> {
+    return this.http.put<AgreementIdResponse>('/publish/v2/agreement', { body, headers: { appId } });
   }
 
   /** PUT /publish/v2/agreement/submit — submit a privacy-policy agreement. */
-  submitAgreement(appId: string, body: Record<string, unknown>): Promise<AgcResponse> {
+  submitAgreement(appId: string, body: { id: string; requireConfirm?: 0 | 1 }): Promise<AgcResponse> {
     return this.http.put('/publish/v2/agreement/submit', { body, headers: { appId } });
   }
 
@@ -299,4 +299,54 @@ export interface VersionListResponse extends AgcResponse {
 export interface UpdatePackageResponse extends AgcResponse {
   packageId?: string;
   [key: string]: unknown;
+}
+
+/** Body for `updateOnShelfTime`. */
+export interface UpdateOnShelfTimeBody {
+  /** 2 = release as soon as the review passes instead; 3 = change the scheduled time. */
+  changeType: 2 | 3;
+  /** `yyyy-MM-ddTHH:mm:ssZZ`, e.g. `2026-08-01T00:00:00+0800`. Only used with `changeType` 3. */
+  releaseTime?: string;
+  /** 1 = full network. */
+  releaseType: number;
+  [key: string]: unknown;
+}
+
+/** Body for `listAgreements`. */
+export interface ListAgreementsBody {
+  /** Fuzzy name filter. AGC documents it as mandatory; `''` matches everything. */
+  name: string;
+  /** 1 = privacy policy, 2 = user agreement. */
+  type?: number;
+  /** 1 = draft (privacy policies only), 2 = complete, 3 = deleted. */
+  status?: number;
+  agreementIdList?: string[];
+  fromRecCount?: number;
+  maxReqCount?: number;
+  [key: string]: unknown;
+}
+
+/** A Huawei-hosted privacy policy or user agreement. */
+export interface Agreement {
+  id?: string;
+  type?: number;
+  status?: number;
+  defaultLang?: string;
+  /** Content per language; its shape depends on `type`. */
+  agreementInfos?: Array<{ lang: string; baseInfo?: Record<string, unknown>; [key: string]: unknown }>;
+  urls?: string[];
+  /** Epoch milliseconds. */
+  createTime?: number;
+  /** Epoch milliseconds. */
+  updateTime?: number;
+  [key: string]: unknown;
+}
+
+export interface AgreementListResponse extends AgcResponse {
+  totalCount?: number;
+  agreements?: Agreement[];
+}
+
+export interface AgreementIdResponse extends AgcResponse {
+  id?: string;
 }

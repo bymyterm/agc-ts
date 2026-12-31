@@ -19,7 +19,7 @@ import type {
 } from '@byterm/agc-sdk';
 import { withClient, parseData, parseIntFlag, dataHelp, withConfig, splitList, rejectMixedData, requireFlag, requireParsed, toEpochMs } from '../run';
 import { confirmAction } from '../confirm';
-import { note, output, printKeyValue, printTable, progress, success } from '../output';
+import { formatTime, note, output, printKeyValue, printTable, progress, success } from '../output';
 import { TEST_TYPES } from '../test-plan';
 import { runTest, type TestSummary } from '../workflows';
 import { labelState, TEST_STATE } from './publishing';
@@ -45,18 +45,6 @@ function groupName(value: string): string {
 
 /** AGC's "The versionId of application is null": unknown or deleted version. */
 const NO_SUCH_VERSION = 204144755;
-
-/** Epoch ms as local time with its UTC offset, e.g. `2026-12-30 17:00 +08:00`. */
-function formatTime(ms: unknown): string | undefined {
-  if (!ms) return undefined;
-  const date = new Date(Number(ms));
-  if (Number.isNaN(date.getTime())) return String(ms);
-  const offset = -date.getTimezoneOffset();
-  const local = new Date(date.getTime() + offset * 60_000).toISOString();
-  const pad = (n: number) => String(Math.trunc(n)).padStart(2, '0');
-  const zone = `${offset < 0 ? '-' : '+'}${pad(Math.abs(offset) / 60)}:${pad(Math.abs(offset) % 60)}`;
-  return `${local.slice(0, 10)} ${local.slice(11, 16)} ${zone}`;
-}
 
 interface InvitationLink {
   groupId: string;

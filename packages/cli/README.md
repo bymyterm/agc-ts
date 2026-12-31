@@ -15,7 +15,7 @@ and agents.
   - [**Workflows** (`release create`, `test create`)](#workflows) ·
     [`auth`](#auth) · [`app`](#app-publishing) · [`upload`](#upload) ·
     [`key` / `device` / `cert` / `profile` / `create-appid`](#provisioning) ·
-    [`test`](#test-testing) · [`report`](#report-reports) · [`comments`](#comments-store-reviews--ratings) · [`domain`](#domain-domain-management) ·
+    [`test`](#test-testing) · [`agreement`](#agreement-privacy-policies--user-agreements) · [`report`](#report-reports) · [`comments`](#comments-store-reviews--ratings) · [`domain`](#domain-domain-management) ·
     [`pms`](#pms-product-management)
 - [Scripting & agents](#scripting--agents)
 
@@ -399,12 +399,14 @@ Manage app info, versions, packages and the release lifecycle.
 | `app package-info <appId> <packageId>` | | Query package information |
 | `app compile-status <appId> <pkgIds>` | | Poll compile status for package id(s) (comma-separated) |
 | `app submit <appId>` | `--release-time <t>`, `--phased <description>`, `-d, --data <json>`, `-y, --yes` | Submit the app for review / publishing |
+| `app release-time <appId>` | `--at <time>` \| `--on-approval`, `-y, --yes` | Reschedule a version submitted with a release time, or release it as soon as it is approved |
 | `app phased <appId> <versionId>` | `--pause` \| `--resume` \| `--day <2-7>` \| `--full`, `--desc <text>`, `-y, --yes` | Control a phased release: pause, resume, speed up, or release to everyone |
 | `app cancel-review <appId> <versionId>` | `-y, --yes` | Withdraw a version from review |
 | `app off-shelf <appId>` | `-r, --reason <r>`, `--release-type <n>`, `-y, --yes` | Take a published app off the shelf |
-| `app update-info <appId>` | `-d, --data <json>` (required) | Update basic app info |
+| `app update-info <appId>` | `--privacy-url <url>` \| `-d, --data <json>` | Update basic app info |
 | `app update-package <appId>` | `-d, --data <json>` (required) | Bind an uploaded package file to the app version |
 | `app update-language <appId>` | `-l, --lang`, `--notes`, `--notes-file`, `--name`, `--desc`, `--brief`, `-d, --data` | Update localized info / **update notes** (`newFeatures`) for one language |
+| `app delete-language <appId>` | `-l, --lang <lang>` (required), `-y, --yes` | Remove a language from the listing (not the default language) |
 | `app update-files <appId>` | `-d, --data <json>` (required) | Bind uploaded **images/videos** (icon, screenshots, …) to the listing |
 
 ```bash
@@ -417,19 +419,44 @@ agc app compile-status 1234567890 10004151
 # Release lifecycle
 agc app submit 1234567890 --release-time 2026-01-01T00:00:00+0800
 agc app submit 1234567890 --phased "gradual rollout of 1.2.0"
+agc app release-time 1234567890 --at 2026-01-02T00:00:00+0800   # reschedule
 agc app phased 1234567890 155236000 --pause
 agc app phased 1234567890 155236000 --day 5             # 20% of users
 agc app phased 1234567890 155236000 --full
 agc app cancel-review 1234567890 155236000
 agc app off-shelf 1234567890 --reason "temporary maintenance"
 
-# Updates (body from --data)
+# Updates
+agc app update-info 1234567890 --privacy-url https://example.com/privacy
 agc app update-info 1234567890 -d '{"defaultLang":"zh-CN"}'
 agc app update-package 1234567890 -d '{"fileName":"app.app","objectId":"CN/…/x.app"}'
 ```
 
 `release-type` values: `1` = full network, `6` = HarmonyOS test (requires
 `--version-id`).
+
+### `agreement` (Privacy policies & user agreements)
+
+For agreements **hosted by Huawei**. If you host the policy yourself, set its
+URL with `app update-info --privacy-url` instead.
+
+| Command | Args / Options | Description |
+| --- | --- | --- |
+| `agreement list <appId>` | `--type privacy\|user`, `--status draft\|complete\|deleted`, `--name`, `--ids a,b`, `--from`, `--max` | List agreements (`--json` for the full text) |
+| `agreement create <appId>` | `-d, --data <json>` (required) | Create a **user agreement**. AGC has no API to create a privacy policy: use the website |
+| `agreement update <appId>` | `--id <id>`, `-d, --data <json>` (required) | Update either kind |
+| `agreement submit <appId>` | `--id <id>` (required), `--require-confirm`, `-y, --yes` | Submit a privacy policy for review |
+
+```bash
+# Edit a privacy policy. --no-mask matters: masked contact details would
+# otherwise end up in the policy (the CLI refuses them).
+agc agreement list 1234567890 --ids 14…92 --json --no-mask | jq '.agreements[0]' > policy.json
+agc agreement update 1234567890 -d @policy.json
+agc agreement submit 1234567890 --id 14…92
+```
+
+Changes to a policy used by a live version take effect once Huawei approves
+them. A policy used by an app in review cannot be edited.
 
 ### `upload`
 
@@ -457,6 +484,7 @@ Devices, signing certificates, provisioning profiles, and app-id creation.
 | `key gen` | `-a, --alias`, `-o, --out <p12>`, `--csr-out`, `--cn/--ou/--o/--c`, `--validity <days>`, `--password`, `--force` | Generate an EC key pair (.p12) + CSR locally via `keytool` (no AGC call) |
 | `device list` | `-n, --name`, `--from <n>`, `--max <n>`, `--order <n>` | List registered test devices |
 | `device add` | `-d, --data <json>` (required) | Batch add devices |
+| `device delete` | `--ids a,b,c` (required), `-y, --yes` | Delete test devices (ids from `device list`) |
 | `cert list` | `--type debug\|release`, `--ids a,b,c`, `-d, --data <json>` | Query certificates |
 | `cert apply` | `--name`, `--type debug\|release`, `--csr <file>`, `--out <file>`, `--force`, `-d, --data <json>` | Apply for a signing certificate; `--out` downloads the `.cer` |
 | `cert delete` | `--ids a,b,c` (required), `-y, --yes` | Delete signing certificates (asks for confirmation) |
@@ -733,9 +761,10 @@ Notes for agents:
   non-zero `ret.code` as an error, but downstream data lives alongside `ret`.
 - Use `--verbose` to trace the exact HTTP requests on stderr (does not pollute
   the JSON on stdout).
-- Destructive commands (`app submit`, `app cancel-review`, `app off-shelf`,
-  `test submit`, `test stop`, `cert delete`, `profile delete`) ask for
-  confirmation on a TTY; in `--json` or other non-interactive use they refuse
+- Destructive commands (`app submit`, `app release-time`, `app cancel-review`, `app off-shelf`,
+  `app delete-language`, `agreement submit`, `test submit`, `test stop`,
+  `cert delete`, `profile delete`, `device delete`, …) ask for confirmation on
+  a TTY; in `--json` or other non-interactive use they refuse
   unless you pass `-y, --yes`.
 - Output is masked by default. Identifiers used for scripting (`appId`,
   `versionId`, `packageId`, `projectId`, states, timestamps) are **not** masked,

@@ -104,8 +104,8 @@ export class ProvisioningResource extends BaseResource {
     return this.http.post('/publish/v2/device', { body });
   }
 
-  /** POST /publish/v2/device/delete — delete devices. */
-  deleteDevices(body: Record<string, unknown>): Promise<AgcResponse> {
+  /** POST /publish/v2/device/delete — delete devices (max 1000 ids). */
+  deleteDevices(body: { deviceIdList: string[] }): Promise<AgcResponse> {
     return this.http.post('/publish/v2/device/delete', { body });
   }
 

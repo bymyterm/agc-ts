@@ -5,8 +5,9 @@
   "description": "AppGallery Connect API SDK + CLI for Node.js (TypeScript)",
   "scripts": {
     "build": "pnpm -r build",
-    "clean": "pnpm -r clean",
+    "clean": "pnpm -r run clean",
     "typecheck": "pnpm -r typecheck",
+    "test": "pnpm build && pnpm -r run test",
     "cli": "pnpm --filter @byterm/agc-cli exec agc",
     "dev:cli": "pnpm --filter @byterm/agc-cli dev",
     "version:set": "node scripts/set-version.mjs",

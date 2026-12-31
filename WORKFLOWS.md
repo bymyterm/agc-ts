@@ -98,6 +98,7 @@ export default defineTest({
   startTime: '2026-08-01T00:00:00+08:00', // epoch ms or ISO 8601
   endTime: '2026-08-31T00:00:00+08:00',
   groupIds: ['761e…08'],                  // invitation tests; see `agc test groups`
+  review: { remark: 'Tap Start to …' },   // note / demo account for the review team
   submit: false,
 });
 ```
@@ -144,7 +145,10 @@ Details:
 - **Review info.** `review.remark` / `testUserName` / `testUserPassword` are
   written via `app-info` (AGC `appRemark`, …) so the review team has the test
   guide and demo account. Applied even with `submit: false`, so a later manual
-  submit is ready to go.
+  submit is ready to go. Test configs take the same block, saved on the test
+  version itself (`extInfo`). AGC documents it for public tests only, but also
+  stores the remark on invitation tests. Self-test videos (功能自测视频) have no
+  documented API for tests: add them on the AGC website.
 - **Config = flags.** `release run` and `release create` share one engine, so
   the [steps](#release-workflow) and [safety model](#design-principles) are
   identical; the config file just supplies the same values.
@@ -163,6 +167,7 @@ Details:
 `TestConfig`: `appId?` · `packageName?` · `file` · `fileName?` · `cnMainland?` ·
 `type?` (`'invitation' | 'public'`) · `desc` · `startTime?` · `endTime?` ·
 `groupIds?` · `notify?` · `selfCheck?` · `countries?` · `installLimit?` ·
+`review?` (`{ remark?, testUserName?, testUserPassword? }`) ·
 `compile?` · `releaseType?` · `testType?` · `distributeMode?` · `submit?` · `site?`
 
 ---
@@ -287,7 +292,7 @@ agc test create <appId> <file> --desc <text> [--type invitation|public] [--submi
 | 2 | Upload the package file | upload URL + PUT (as in the release flow) |
 | 3 | Add the package → `packageId` | `POST publish/v2/test/version/pkg?appId=` |
 | 4 | Wait for the package to compile | `GET publish/v3/package/compile/status` (polled) |
-| 5 | Bind the package and test settings to the version | `PUT publish/v2/test/app/version?appId=` |
+| 5 | Bind the package, test settings and *(if `review`)* reviewer note to the version | `PUT publish/v2/test/app/version?appId=` |
 | 6 | *(with `--submit`)* Submit the test version | `POST publish/v2/test/app/version/submit?appId=` |
 
 Settings are checked before the first call, so a bad flag never leaves a draft

@@ -2,14 +2,13 @@ import { basename } from 'node:path';
 import type { AgcClient } from '@byterm/agc-sdk';
 import { PackageCompileState } from '@byterm/agc-sdk';
 import { assertMaterialOrientations, unwrapMaterial } from './materials';
-import { buildTestUpdate, findTestConfigIssues, resolveTestType, TEST_TYPES } from './test-plan';
+import { buildReviewBody, buildTestUpdate, findTestConfigIssues, resolveTestType, TEST_TYPES } from './test-plan';
 import type {
   CompileWaitConfig,
   LangDeviceFiles,
   LangDeviceVideos,
   ReleaseConfig,
   ReleaseLanguageInfo,
-  ReleaseReviewInfo,
   TestConfig,
 } from './config-schema';
 
@@ -105,15 +104,6 @@ async function resolveLanguageUpdates(
     updates[lang] = { ...updates[lang], ...info };
   }
   return updates;
-}
-
-/** Map the config's `review` block onto AGC `app-info` field names. */
-function buildReviewBody(review: ReleaseReviewInfo): Record<string, unknown> {
-  const body: Record<string, unknown> = {};
-  if (review.remark !== undefined) body.appRemark = review.remark;
-  if (review.testUserName !== undefined) body.testUserName = review.testUserName;
-  if (review.testUserPassword !== undefined) body.testUserPassword = review.testUserPassword;
-  return body;
 }
 
 /** Upload every material file and build an app-file-info list (appIconList/screenShotList/rcmdPicList). */

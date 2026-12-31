@@ -55,6 +55,22 @@ export function registerProvisioningCommands(program: Command): void {
       }),
     );
 
+  device
+    .command('delete')
+    .description('Delete registered test devices')
+    .requiredOption('--ids <ids>', 'device ids from `agc device list` (comma-separated, max 1000)')
+    .option('-y, --yes', 'skip the confirmation prompt')
+    .action(
+      withClient(async (client, opts) => {
+        const deviceIdList = splitList(opts.ids);
+        if (!deviceIdList) throw new Error('--ids must list at least one device id.');
+        if (deviceIdList.length > 1000) throw new Error(`--ids takes at most 1000 device ids (got ${deviceIdList.length}).`);
+        await confirmAction(`Delete ${deviceIdList.length} device(s): ${deviceIdList.join(', ')}?`, opts.yes);
+        const res = await client.provisioning.deleteDevices({ deviceIdList });
+        output(res, () => success(`${deviceIdList.length} device(s) deleted.`));
+      }),
+    );
+
   // Certificates
   const cert = program.command('cert').description('Provisioning — signing certificates');
 

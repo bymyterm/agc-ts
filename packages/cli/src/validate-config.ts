@@ -33,7 +33,7 @@ const RELEASE_KEYS = new Set([
 const TEST_KEYS = new Set([
   'appId', 'packageName', 'file', 'fileName', 'cnMainland', 'releaseType',
   'type', 'testType', 'desc', 'distributeMode', 'startTime', 'endTime', 'groupIds', 'notify',
-  'selfCheck', 'countries', 'installLimit', 'compile', 'submit', 'site',
+  'selfCheck', 'countries', 'installLimit', 'review', 'compile', 'submit', 'site',
 ]);
 const LANGUAGE_KEYS = new Set(['appName', 'appDesc', 'briefInfo', 'newFeatures']);
 const REVIEW_KEYS = new Set(['remark', 'testUserName', 'testUserPassword']);
@@ -42,8 +42,8 @@ const MATERIAL_KEYS = new Set(['icon', 'screenshots', 'introVideos', 'rcmdVideo'
 /** Device types AGC documents today — anything else is a warning, not an error (AGC may add more). */
 const KNOWN_DEVICE_TYPES = new Set(['4', '5', '8', '12', '14', '19']);
 
-/** releaseTime as the workflow sends it: UTC `yyyy-MM-ddTHH:mm:ssZZ` (e.g. 2026-08-01T00:00:00+0800). */
-const RELEASE_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{4}$/;
+/** releaseTime as AGC expects it: UTC `yyyy-MM-ddTHH:mm:ssZZ` (e.g. 2026-08-01T00:00:00+0800). */
+export const RELEASE_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{4}$/;
 
 class Collector {
   errors: ConfigIssue[] = [];
@@ -335,6 +335,7 @@ export function validateTestConfig(cfg: unknown): ConfigValidation {
       out.error(key, 'must be epoch milliseconds or an ISO 8601 date');
     }
   }
+  if (cfg.review !== undefined) checkReview(cfg.review, out);
   for (const key of ['groupIds', 'countries'] as const) {
     const value = cfg[key];
     if (value !== undefined && !(Array.isArray(value) && value.every((v) => typeof v === 'string' && v))) {

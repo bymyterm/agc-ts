@@ -41,6 +41,11 @@ export type {
   WaitForCompileOptions,
   PackageState,
   UpdatePhasedReleaseBody,
+  UpdateOnShelfTimeBody,
+  ListAgreementsBody,
+  Agreement,
+  AgreementListResponse,
+  AgreementIdResponse,
 } from './resources/publishing';
 
 export { ProvisioningResource } from './resources/provisioning';
